@@ -1,0 +1,903 @@
+<title>Canicas de Brouwer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: una sola pantalla — disco cuadrado a la izquierda, barra de control compacta a la derecha. Tema blanco único. */
+:root {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --ink: #151a24;
+  --muted: #687284;
+  --line: #e2e6ed;
+  --disk: #f5f7fa;
+  --accent: #2950d4;
+  --accent-ink: #ffffff;
+  --sink: #17905a;
+  --source: #cf3f37;
+  --saddle: #b77a06;
+  --center: #7f45c8;
+  --bnd: #0b8798;
+  --periodic: #c2338a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px;
+  overflow: hidden;
+}
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; }
+
+.stage-col { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage {
+  position: relative; aspect-ratio: 1;
+  width: min(100%, calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  max-width: 100%; cursor: crosshair;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.readout {
+  position: absolute; left: 0; top: 0; display: grid; gap: 1px; pointer-events: none;
+  font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.readout b { color: var(--ink); font-weight: 500; }
+
+aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; border-left: 1px solid var(--line); padding-left: 16px; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
+.group { display: grid; gap: 7px; }
+.group > h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; gap: 6px; align-items: center; }
+.row > * { min-width: 0; }
+.grow { flex: 1 1 0; }
+input[type="text"], input[type="number"], select {
+  font: inherit; color: var(--ink); background: var(--disk); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100%;
+}
+input[type="text"] { font-family: var(--font-mono); font-size: 13px; }
+.fx { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+.fx span { font-family: var(--font-mono); font-size: 13px; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sliders label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+.checks { display: flex; gap: 14px; flex-wrap: wrap; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+button {
+  font: inherit; font-weight: 500; font-size: 13px; border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--disk); color: var(--ink); white-space: nowrap;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:hover { filter: brightness(0.97); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.err { font-size: 12px; color: var(--source); margin: 0; }
+.val { font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.fp { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+th.num { text-align: right; }
+td { padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num { font-family: var(--font-mono); text-align: right; }
+.pill { display: inline-flex; align-items: center; gap: 6px; }
+.pill i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.degree { font-size: 12px; color: var(--muted); display: grid; gap: 1px; }
+.ok { color: var(--sink); }
+
+@media (max-width: 760px) {
+  body { overflow: auto; height: auto; }
+  .app { height: auto; grid-template-columns: minmax(0, 1fr); }
+  .stage { width: 100%; }
+  aside { border-left: 0; padding-left: 0; }
+  .table-wrap { max-height: 260px; }
+}
+</style>
+
+<div class="app">
+  <div class="stage-col">
+    <div class="stage" id="stage">
+      <canvas id="cv-field"></canvas>
+      <canvas id="cv-heat"></canvas>
+      <canvas id="cv-trail"></canvas>
+      <canvas id="cv-top"></canvas>
+      <div class="readout">
+        <span>t <b id="ro-t">0.00</b></span>
+        <span>pasos <b id="ro-n">0</b></span>
+        <span>canicas <b id="ro-m">0</b></span>
+        <span>en reposo <b id="ro-rest">0</b></span>
+        <span style="color:var(--periodic)">en su inicio <b id="ro-home">—</b></span>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <h1>Canicas de Brouwer</h1>
+
+    <div class="group">
+      <h2>Campo</h2>
+      <select id="preset" aria-label="Ejemplo de campo"></select>
+      <div class="fx">
+        <span>v<sub>x</sub></span><input type="text" id="vx" spellcheck="false" autocomplete="off" aria-label="Componente x">
+        <span>v<sub>y</sub></span><input type="text" id="vy" spellcheck="false" autocomplete="off" aria-label="Componente y">
+      </div>
+      <div class="row">
+        <button class="primary grow" id="apply">Aplicar campo</button>
+        <button class="grow" id="random">Aleatorio</button>
+      </div>
+      <p class="err" id="err" role="status" hidden></p>
+    </div>
+
+    <div class="group">
+      <h2>Canicas</h2>
+      <div class="row">
+        <input class="grow" type="number" id="m" min="1" max="5000" step="1" value="400" aria-label="Número de canicas">
+        <button class="primary" id="place">Colocar</button>
+        <button id="clear">Quitar</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Dinámica</h2>
+      <div class="row">
+        <button class="primary grow" id="run">Pausar</button>
+        <button id="step">+100</button>
+        <button id="reset">t = 0</button>
+      </div>
+      <div class="sliders">
+        <label for="h"><span>h = <span class="val" id="h-val"></span></span>
+          <input type="range" id="h" min="0.002" max="0.05" step="0.001" value="0.01"></label>
+        <label for="spf"><span>velocidad <span class="val" id="spf-val"></span></span>
+          <input type="range" id="spf" min="1" max="40" step="1" value="4"></label>
+        <label for="eps"><span>tolerancia ε = <span class="val" id="eps-val"></span></span>
+          <input type="range" id="eps" min="0.002" max="0.1" step="0.001" value="0.02"></label>
+      </div>
+      <div class="checks">
+        <label class="check" for="show-trails"><input type="checkbox" id="show-trails" checked> Estela</label>
+        <label class="check" for="show-heat"><input type="checkbox" id="show-heat" checked> Mapa de desplazamiento</label>
+      </div>
+    </div>
+
+    <div class="group fp">
+      <h2 id="fp-title">Puntos fijos</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo</th><th class="num">x</th><th class="num">y</th><th class="num">Índ.</th><th class="num">Canicas</th></tr></thead>
+          <tbody id="fp-body"></tbody>
+        </table>
+      </div>
+      <div class="degree" id="degree"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  // ---------- expression compiler (no eval) ----------
+  const FUNCS = {
+    sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, exp: Math.exp, log: Math.log, ln: Math.log,
+    sqrt: Math.sqrt, abs: Math.abs, sign: Math.sign, floor: Math.floor,
+    atan2: Math.atan2, min: Math.min, max: Math.max, pow: Math.pow,
+  };
+  const VARS = { x: 'x', y: 'y', r: 'r', t: 't', theta: 't' };
+  const CONSTS = { pi: Math.PI, e: Math.E };
+
+  function compile(src) {
+    const s = src.replace(/\s+/g, '').replace(/\*\*/g, '^').replace(/−/g, '-');
+    if (!s) throw new Error('La expresión está vacía.');
+    let i = 0;
+    const used = new Set();
+    const fail = (msg) => { throw new Error(msg + (i < s.length ? ` (cerca de «${s.slice(i, i + 8)}»)` : '')); };
+    function expr() {
+      let a = term();
+      while (s[i] === '+' || s[i] === '-') {
+        const op = s[i++], L = a, R = term();
+        a = op === '+' ? (e) => L(e) + R(e) : (e) => L(e) - R(e);
+      }
+      return a;
+    }
+    function term() {
+      let a = unary();
+      while (s[i] === '*' || s[i] === '/') {
+        const op = s[i++], L = a, R = unary();
+        a = op === '*' ? (e) => L(e) * R(e) : (e) => L(e) / R(e);
+      }
+      return a;
+    }
+    function unary() {
+      if (s[i] === '-') { i++; const a = unary(); return (e) => -a(e); }
+      if (s[i] === '+') { i++; return unary(); }
+      return power();
+    }
+    function power() {
+      const b = atom();
+      if (s[i] === '^') { i++; const ex = unary(); return (e) => Math.pow(b(e), ex(e)); }
+      return b;
+    }
+    function atom() {
+      if (s[i] === '(') {
+        i++; const a = expr();
+        if (s[i] !== ')') fail('Falta un «)»');
+        i++; return a;
+      }
+      let m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
+      if (m) { i += m[0].length; const v = parseFloat(m[0]); return () => v; }
+      m = /^[a-z_][a-z0-9_]*/i.exec(s.slice(i));
+      if (m) {
+        const name = m[0].toLowerCase(); i += m[0].length;
+        if (s[i] === '(') {
+          i++;
+          const args = [];
+          if (s[i] !== ')') { args.push(expr()); while (s[i] === ',') { i++; args.push(expr()); } }
+          if (s[i] !== ')') fail('Falta un «)»');
+          i++;
+          const fn = FUNCS[name];
+          if (!fn) fail(`No conozco la función «${name}»`);
+          if (args.length === 1) { const [a] = args; return (e) => fn(a(e)); }
+          if (args.length === 2) { const [a, b] = args; return (e) => fn(a(e), b(e)); }
+          fail(`«${name}» recibe 1 o 2 argumentos`);
+        }
+        if (name in VARS) { const k = VARS[name]; used.add(k); return (e) => e[k]; }
+        if (name in CONSTS) { const v = CONSTS[name]; return () => v; }
+        fail(`No conozco la variable «${name}»`);
+      }
+      fail('Falta un número, una variable o un paréntesis');
+    }
+    const f = expr();
+    if (i < s.length) fail('Sobra texto');
+    f.uses = used;
+    return f;
+  }
+
+  // ---------- field ----------
+  const PRESETS = [
+    { name: 'Dos sumideros y una silla', vx: '3*x*(0.36 - x^2)', vy: '-y' },
+    { name: 'Espiral hacia un foco', vx: '-(x - 0.3) - 1.5*(y + 0.2)', vy: '1.5*(x - 0.3) - (y + 0.2)' },
+    { name: 'Viento constante (punto fijo en la frontera)', vx: '1', vy: '0.4' },
+    { name: 'Rotación pura (un centro)', vx: '-y', vy: 'x' },
+    { name: 'Ciclo límite de Van der Pol', vx: 'y', vy: '11*(0.09 - x^2)*y - x' },
+    { name: 'Sumidero rodeado de tres sillas', vx: 'x^2 - y^2 - 0.3*x', vy: '-2*x*y - 0.3*y' },
+  ];
+  let FX = () => 0, FY = () => 0, needR = false, needT = false;
+  const env = { x: 0, y: 0, r: 0, t: 0 };
+  function field(x, y, out) {
+    env.x = x; env.y = y;
+    if (needR) env.r = Math.hypot(x, y);
+    if (needT) env.t = Math.atan2(y, x);
+    out[0] = FX(env); out[1] = FY(env);
+    return out;
+  }
+
+  // ---------- state ----------
+  const $ = (id) => document.getElementById(id);
+  let h = 0.01, spf = 4, running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let px = [], py = [], p0x = [], p0y = [];
+  let tSim = 0, nIter = 0;
+  let fixedPoints = [];
+  const V = [0, 0];
+
+  // ---------- canvases ----------
+  const stage = $('stage');
+  const cvF = $('cv-field'), cvH = $('cv-heat'), cvT = $('cv-trail'), cvP = $('cv-top');
+  const cF = cvF.getContext('2d'), cH = cvH.getContext('2d'), cT = cvT.getContext('2d'), cP = cvP.getContext('2d');
+  const SPAN = 1.12;
+  let S = 600, DPR = 1;
+  const X = (x) => ((x + SPAN) / (2 * SPAN)) * S;
+  const Y = (y) => ((SPAN - y) / (2 * SPAN)) * S;
+  const C = {};
+  function readTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of ['bg', 'panel', 'ink', 'muted', 'line', 'disk', 'accent', 'sink', 'source', 'saddle', 'center', 'bnd', 'periodic'])
+      C[k] = cs.getPropertyValue('--' + k).trim();
+    const hx = C.accent.replace('#', '');
+    C.accentRGB = [0, 2, 4].map((o) => parseInt(hx.slice(o, o + 2), 16));
+  }
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    S = rect.width; DPR = Math.min(devicePixelRatio || 1, 2);
+    for (const [cv, ctx] of [[cvF, cF], [cvH, cH], [cvT, cT], [cvP, cP]]) {
+      cv.width = Math.round(S * DPR); cv.height = Math.round(S * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    drawField(); drawHeat(); drawTop();
+  }
+
+  function drawField() {
+    const ctx = cF;
+    ctx.clearRect(0, 0, S, S);
+        // disk
+    ctx.beginPath(); ctx.arc(X(0), Y(0), X(1) - X(0), 0, 2 * Math.PI);
+    ctx.fillStyle = C.disk; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = C.ink; ctx.stroke();
+    // axes
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(-1), Y(0)); ctx.lineTo(X(1), Y(0)); ctx.moveTo(X(0), Y(-1)); ctx.lineTo(X(0), Y(1)); ctx.stroke();
+    // arrows
+    const N = S < 420 ? 15 : 21;
+    const step = 2 / (N - 1);
+    const pts = [];
+    let maxMag = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = -1 + i * step, y = -1 + j * step;
+      if (x * x + y * y > 0.985) continue;
+      field(x, y, V);
+      const mag = Math.hypot(V[0], V[1]);
+      if (!isFinite(mag)) continue;
+      pts.push([x, y, V[0], V[1], mag]);
+      if (mag > maxMag) maxMag = mag;
+    }
+    const cell = (X(step) - X(0));
+    ctx.strokeStyle = C.muted; ctx.fillStyle = C.muted;
+    for (const [x, y, vx, vy, mag] of pts) {
+      if (mag < 1e-12 || maxMag === 0) continue;
+      const rel = Math.sqrt(mag / maxMag);
+      const len = cell * (0.25 + 0.6 * rel);
+      const ux = vx / mag, uy = -vy / mag;
+      const x0 = X(x) - ux * len / 2, y0 = Y(y) - uy * len / 2;
+      const x1 = x0 + ux * len, y1 = y0 + uy * len;
+      ctx.globalAlpha = 0.35 + 0.5 * rel;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const ah = Math.min(5, len * 0.4);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - ux * ah - uy * ah * 0.55, y1 - uy * ah + ux * ah * 0.55);
+      ctx.lineTo(x1 - ux * ah + uy * ah * 0.55, y1 - uy * ah - ux * ah * 0.55);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const KIND = {
+    sink:     { label: 'Sumidero', color: () => C.sink },
+    spiralin: { label: 'Foco atractor', color: () => C.sink },
+    source:   { label: 'Fuente', color: () => C.source },
+    spiralout:{ label: 'Foco repulsor', color: () => C.source },
+    saddle:   { label: 'Silla', color: () => C.saddle },
+    center:   { label: 'Centro', color: () => C.center },
+    degen:    { label: 'Degenerado', color: () => C.muted },
+    battr:    { label: 'Frontera, atractor', color: () => C.bnd },
+    brep:     { label: 'Frontera, repulsor', color: () => C.bnd },
+    bdeg:     { label: 'Frontera', color: () => C.bnd },
+    periodic: { label: 'Regresa en T', color: () => C.periodic },
+  };
+
+  function drawMarker(ctx, fp) {
+    const x = X(fp.x), y = Y(fp.y), col = KIND[fp.kind].color();
+    ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.fillStyle = col;
+    const r = 7;
+    switch (fp.kind) {
+      case 'sink': case 'spiralin':
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); break;
+      case 'source': case 'spiralout':
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 2, 0, 2 * Math.PI); ctx.fill(); break;
+      case 'saddle':
+        ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); break;
+      case 'center':
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, r - 4, 0, 2 * Math.PI); ctx.stroke(); break;
+      case 'periodic':
+        ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.stroke(); break;
+      default:
+        ctx.beginPath(); ctx.rect(x - r + 1, y - r + 1, 2 * r - 2, 2 * r - 2);
+        ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    }
+  }
+
+  // A marble is "home" at time T if |p_k(T) − p_k(0)| < ε: an approximate fixed point of φ_T.
+  let epsHome = 0.02;
+  const isHome = (k) => nIter > 0 && Math.hypot(px[k] - p0x[k], py[k] - p0y[k]) < epsHome;
+  function drawTop() {
+    const ctx = cP;
+    ctx.clearRect(0, 0, S, S);
+    ctx.fillStyle = C.accent;
+    const rad = px.length > 1500 ? 1.6 : 2.4;
+    const home = [];
+    ctx.beginPath();
+    for (let k = 0; k < px.length; k++) {
+      if (isHome(k)) { home.push(k); continue; }
+      const x = X(px[k]), y = Y(py[k]);
+      ctx.moveTo(x + rad, y); ctx.arc(x, y, rad, 0, 2 * Math.PI);
+    }
+    ctx.fill();
+    // marbles back at their starting point: ring of radius ε around the start, marble filled
+    for (const fp of fixedPoints) drawMarker(ctx, fp);
+    const er = Math.max(3, X(epsHome) - X(0));
+    ctx.strokeStyle = C.periodic; ctx.fillStyle = C.periodic; ctx.lineWidth = 1.5;
+    for (const k of home) {
+      ctx.beginPath(); ctx.arc(X(p0x[k]), Y(p0y[k]), er, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(px[k]), Y(py[k]), rad + 2, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+
+  // ---------- dynamics: f(p) = retract(p + h v(p)) ----------
+  function fmap(x, y, out) {
+    // one RK4 step of the flow of v, then retract onto the disk
+    field(x, y, V); const k1x = V[0], k1y = V[1];
+    field(x + 0.5 * h * k1x, y + 0.5 * h * k1y, V); const k2x = V[0], k2y = V[1];
+    field(x + 0.5 * h * k2x, y + 0.5 * h * k2y, V); const k3x = V[0], k3y = V[1];
+    field(x + h * k3x, y + h * k3y, V);
+    let qx = x + (h / 6) * (k1x + 2 * k2x + 2 * k3x + V[0]);
+    let qy = y + (h / 6) * (k1y + 2 * k2y + 2 * k3y + V[1]);
+    if (!isFinite(qx) || !isFinite(qy)) { out[0] = x; out[1] = y; return out; }
+    const d = Math.hypot(qx, qy);
+    if (d > 1) { qx /= d; qy /= d; }
+    out[0] = qx; out[1] = qy;
+    return out;
+  }
+  const Q = [0, 0];
+
+  // Tracers on a polar grid: TX,TY = φ_T(T0X,T0Y). They give the map φ_T on the whole disk.
+  const NR = 29, NT = 128, TN = NR * NT;
+  const T0X = new Float64Array(TN), T0Y = new Float64Array(TN), TX = new Float64Array(TN), TY = new Float64Array(TN);
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NT; j++) {
+    const r = i / (NR - 1), th = (2 * Math.PI * j) / NT;
+    T0X[i * NT + j] = r * Math.cos(th); T0Y[i * NT + j] = r * Math.sin(th);
+  }
+  function resetTime() {
+    TX.set(T0X); TY.set(T0Y); heatValid = false;
+    tSim = 0; nIter = 0;
+    cT.clearRect(0, 0, S, S);
+  }
+
+  function stepMarbles(n) {
+    for (let s = 0; s < n; s++) {
+      for (let k = 0; k < px.length; k++) { fmap(px[k], py[k], Q); px[k] = Q[0]; py[k] = Q[1]; }
+      for (let k = 0; k < TN; k++) { fmap(TX[k], TY[k], Q); TX[k] = Q[0]; TY[k] = Q[1]; }
+    }
+    tSim += n * h; nIter += n;
+  }
+
+  function placeMarbles(m) {
+    px = []; py = [];
+    for (let k = 0; k < m; k++) {
+      const r = Math.sqrt(Math.random()), a = Math.random() * 2 * Math.PI;
+      px.push(r * Math.cos(a)); py.push(r * Math.sin(a));
+    }
+    p0x = px.slice(); p0y = py.slice();
+    resetTime();
+  }
+
+  // ---------- fixed points ----------
+  function jacobian(x, y) {
+    const e = 1e-6, a = [0, 0], b = [0, 0];
+    field(x + e, y, a); field(x - e, y, b);
+    const fxx = (a[0] - b[0]) / (2 * e), fyx = (a[1] - b[1]) / (2 * e);
+    field(x, y + e, a); field(x, y - e, b);
+    const fxy = (a[0] - b[0]) / (2 * e), fyy = (a[1] - b[1]) / (2 * e);
+    return [fxx, fxy, fyx, fyy];
+  }
+
+  function newton(x, y) {
+    for (let it = 0; it < 60; it++) {
+      field(x, y, V);
+      const vx = V[0], vy = V[1];
+      if (!isFinite(vx) || !isFinite(vy)) return null;
+      if (Math.hypot(vx, vy) < 1e-12) return [x, y];
+      const [a, b, c, d] = jacobian(x, y);
+      const det = a * d - b * c;
+      if (!isFinite(det) || Math.abs(det) < 1e-14) return null;
+      let dx = -(d * vx - b * vy) / det, dy = -(-c * vx + a * vy) / det;
+      const sl = Math.hypot(dx, dy);
+      if (sl > 0.25) { dx *= 0.25 / sl; dy *= 0.25 / sl; }
+      x += dx; y += dy;
+      if (x * x + y * y > 1.6) return null;
+    }
+    field(x, y, V);
+    return Math.hypot(V[0], V[1]) < 1e-8 ? [x, y] : null;
+  }
+
+  function classify(x, y) {
+    const [a, b, c, d] = jacobian(x, y);
+    const tr = a + d, det = a * d - b * c;
+    const sc = Math.max(1e-12, Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d));
+    if (Math.abs(det) < 1e-6 * sc * sc) return { kind: 'degen', index: null };
+    if (det < 0) return { kind: 'saddle', index: -1 };
+    const spiral = tr * tr - 4 * det < 0;
+    if (Math.abs(tr) < 1e-5 * sc) return { kind: 'center', index: 1 };
+    if (tr < 0) return { kind: spiral ? 'spiralin' : 'sink', index: 1 };
+    return { kind: spiral ? 'spiralout' : 'source', index: 1 };
+  }
+
+  function findFixedPoints() {
+    const found = [];
+    const near = (x, y) => found.some((p) => Math.hypot(p.x - x, p.y - y) < 1e-4);
+    // interior zeros of v
+    const N = 31;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x0 = -1 + 2 * i / (N - 1), y0 = -1 + 2 * j / (N - 1);
+      if (x0 * x0 + y0 * y0 > 1.02) continue;
+      const z = newton(x0, y0);
+      if (!z) continue;
+      const [x, y] = z;
+      if (Math.hypot(x, y) > 1 + 1e-9 || near(x, y)) continue;
+      found.push({ x, y, ...classify(x, y), boundary: false });
+    }
+    // boundary points where v = λ·p with λ > 0
+    const M = 4096;
+    const g = (th) => { field(Math.cos(th), Math.sin(th), V); return -Math.sin(th) * V[0] + Math.cos(th) * V[1]; };
+    const rho = (th) => { field(Math.cos(th), Math.sin(th), V); return Math.cos(th) * V[0] + Math.sin(th) * V[1]; };
+    let flat = 0, prevTh = 0, prevG = g(0);
+    let arc = false;
+    for (let k = 1; k <= M; k++) {
+      const th = (2 * Math.PI * k) / M, gk = g(th);
+      if (Math.abs(gk) < 1e-10 && rho(th) > 1e-9) flat++;
+      if (isFinite(gk) && isFinite(prevG) && prevG * gk <= 0 && !(prevG === 0 && gk === 0)) {
+        let lo = prevTh, hi = th, glo = prevG;
+        if (gk === 0) { lo = th; hi = th; }
+        for (let it = 0; it < 60 && hi - lo > 1e-13; it++) {
+          const mid = (lo + hi) / 2, gm = g(mid);
+          if (glo * gm <= 0) hi = mid; else { lo = mid; glo = gm; }
+        }
+        const t0 = (lo + hi) / 2, x = Math.cos(t0), y = Math.sin(t0);
+        if (rho(t0) > 1e-9 && !near(x, y)) {
+          // attracting along the circle if the tangential velocity decreases through the point
+          const e = 1e-5, slope = (g(t0 + e) - g(t0 - e)) / (2 * e);
+          const kind = Math.abs(slope) < 1e-9 ? 'bdeg' : slope < 0 ? 'battr' : 'brep';
+          found.push({ x, y, kind, index: null, boundary: true });
+        }
+      }
+      prevTh = th; prevG = gk;
+    }
+    if (flat > M * 0.05) arc = true;
+    return { list: found, arc };
+  }
+
+  function windingOnCircle() {
+    const M = 4096;
+    let total = 0, prev = null, minMag = Infinity;
+    for (let k = 0; k <= M; k++) {
+      const th = (2 * Math.PI * k) / M;
+      field(Math.cos(th), Math.sin(th), V);
+      const mag = Math.hypot(V[0], V[1]);
+      if (!isFinite(mag)) return null;
+      minMag = Math.min(minMag, mag);
+      const ang = Math.atan2(V[1], V[0]);
+      if (prev !== null) {
+        let d = ang - prev;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        total += d;
+      }
+      prev = ang;
+    }
+    return { degree: Math.round(total / (2 * Math.PI)), minMag };
+  }
+
+  let lastArc = false, equilibria = [], vDeg = null;
+  // Equilibria of the step map: zeros of v and boundary points where v is outward normal.
+  // They are fixed by φ_T for every T.
+  function compute() {
+    const { list, arc } = findFixedPoints();
+    lastArc = arc;
+    list.sort((a, b) => (a.boundary - b.boundary) || (a.x - b.x) || (a.y - b.y));
+    equilibria = list;
+    vDeg = windingOnCircle();
+    analyzePhi();
+  }
+
+  // ---------- fixed points of φ_T from the tracer grid ----------
+  let heatValid = false;
+  const GX = new Float64Array(TN), GY = new Float64Array(TN), GM = new Float64Array(TN);
+  const EPS = 2e-3;
+  let phiInfo = { identity: true, region: 0 };
+  const I = (i, j) => i * NT + ((j % NT) + NT) % NT;
+  function windingOf(path) {
+    let tot = 0;
+    for (let k = 0; k < path.length; k++) {
+      const a = path[k], b = path[(k + 1) % path.length];
+      let d = Math.atan2(GY[b], GX[b]) - Math.atan2(GY[a], GX[a]);
+      if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+      tot += d;
+    }
+    return Math.round(tot / (2 * Math.PI));
+  }
+
+  function analyzePhi() {
+    if (nIter === 0) {
+      phiInfo = { identity: true, region: 1 };
+      fixedPoints = equilibria.slice();
+    } else {
+      for (let k = 0; k < TN; k++) { GX[k] = TX[k] - T0X[k]; GY[k] = TY[k] - T0Y[k]; GM[k] = Math.hypot(GX[k], GY[k]); }
+      // share of the disk (by area) that does not move: a non-isolated set of fixed points
+      let small = 0, total = 0;
+      for (let i = 1; i < NR; i++) for (let j = 0; j < NT; j++) { total += i; if (GM[i * NT + j] < EPS) small += i; }
+      const region = small / total, isRegion = region > 0.03;
+
+      const cand = [];
+      const zeroV = new Uint8Array(TN);
+      // grid nodes that are exactly fixed (an equilibrium sitting on a node)
+      for (let i = 0; i < NR - 1; i++) for (let j = 0; j < (i === 0 ? 1 : NT); j++) {
+        const k = I(i, j);
+        if (GM[k] > 1e-9) continue;
+        if (i === 0) for (let jj = 0; jj < NT; jj++) zeroV[I(0, jj)] = 1; else zeroV[k] = 1;
+        if (isRegion) continue;
+        const path = i === 0
+          ? Array.from({ length: NT }, (_, jj) => I(1, jj))
+          : [I(i - 1, j - 1), I(i, j - 1), I(i + 1, j - 1), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1), I(i - 1, j + 1), I(i - 1, j)];
+        if (path.some((q) => GM[q] < 1e-12)) continue;
+        cand.push({ x: T0X[k], y: T0Y[k], index: windingOf(path) });
+      }
+      // cells: nonzero winding of φ_T(p) − p around the cell ⇒ a fixed point inside
+      for (let i = 0; i < NR - 1; i++) for (let j = 0; j < NT; j++) {
+        const a = I(i, j), b = I(i + 1, j), c = I(i + 1, j + 1), d = I(i, j + 1);
+        if (zeroV[a] || zeroV[b] || zeroV[c] || zeroV[d]) continue;
+        if (isRegion && GM[a] < 3 * EPS && GM[b] < 3 * EPS && GM[c] < 3 * EPS && GM[d] < 3 * EPS) continue;
+        const w = windingOf([a, b, c, d]);
+        if (!w) continue;
+        // zero of the bilinear interpolant in the cell (s radial, u angular)
+        let s = 0.5, u = 0.5;
+        for (let it = 0; it < 12; it++) {
+          const fx = (1 - s) * (1 - u) * GX[a] + s * (1 - u) * GX[b] + s * u * GX[c] + (1 - s) * u * GX[d];
+          const fy = (1 - s) * (1 - u) * GY[a] + s * (1 - u) * GY[b] + s * u * GY[c] + (1 - s) * u * GY[d];
+          const xs = (1 - u) * (GX[b] - GX[a]) + u * (GX[c] - GX[d]), xu = (1 - s) * (GX[d] - GX[a]) + s * (GX[c] - GX[b]);
+          const ys = (1 - u) * (GY[b] - GY[a]) + u * (GY[c] - GY[d]), yu = (1 - s) * (GY[d] - GY[a]) + s * (GY[c] - GY[b]);
+          const det = xs * yu - xu * ys;
+          if (Math.abs(det) < 1e-18) break;
+          s = Math.min(1, Math.max(0, s - (yu * fx - xu * fy) / det));
+          u = Math.min(1, Math.max(0, u - (-ys * fx + xs * fy) / det));
+        }
+        const r = (i + s) / (NR - 1), th = (2 * Math.PI * (j + u)) / NT;
+        if (r > 1 - 0.5 / (NR - 1)) continue;
+        cand.push({ x: r * Math.cos(th), y: r * Math.sin(th), index: w });
+      }
+
+      const pts = equilibria.map((e) => ({ ...e }));
+      for (const c of cand) {
+        if (pts.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < 0.06)) continue;
+        pts.push({ x: c.x, y: c.y, kind: 'periodic', index: c.index, boundary: false });
+      }
+      pts.sort((a, b) => (a.boundary - b.boundary) || ((a.kind === 'periodic') - (b.kind === 'periodic')) || (a.x - b.x) || (a.y - b.y));
+      phiInfo = { identity: false, region }; heatValid = true;
+      fixedPoints = pts;
+    }
+    renderTable(); renderDegree(); drawTop(); drawHeat();
+  }
+
+  // heat map of |φ_T(p) − p|: dark = (almost) fixed
+  const HS = 220, off = document.createElement('canvas');
+  off.width = off.height = HS;
+  const offc = off.getContext('2d'), img = offc.createImageData(HS, HS);
+  function drawHeat() {
+    cH.clearRect(0, 0, S, S);
+    if (!$('show-heat').checked || !heatValid) return;
+    const d = img.data, [R, G, B] = C.accentRGB;
+    let p = 0;
+    for (let yy = 0; yy < HS; yy++) {
+      const y = SPAN - ((yy + 0.5) / HS) * 2 * SPAN;
+      for (let xx = 0; xx < HS; xx++, p += 4) {
+        const x = ((xx + 0.5) / HS) * 2 * SPAN - SPAN, r = Math.hypot(x, y);
+        if (r > 1) { d[p + 3] = 0; continue; }
+        const fi = r * (NR - 1), i0 = Math.min(NR - 2, Math.floor(fi)), s = fi - i0;
+        let th = Math.atan2(y, x); if (th < 0) th += 2 * Math.PI;
+        const fj = (th / (2 * Math.PI)) * NT, jf = Math.floor(fj), u = fj - jf, j0 = jf % NT, j1 = (j0 + 1) % NT;
+        const m = (1 - s) * (1 - u) * GM[i0 * NT + j0] + s * (1 - u) * GM[(i0 + 1) * NT + j0] + s * u * GM[(i0 + 1) * NT + j1] + (1 - s) * u * GM[i0 * NT + j1];
+        const t = Math.min(1, Math.max(0, (Math.log10(m + 1e-12) + 3) / 2));
+        d[p] = R; d[p + 1] = G; d[p + 2] = B; d[p + 3] = Math.round(235 * (1 - t) * (1 - t));
+      }
+    }
+    offc.putImageData(img, 0, 0);
+    cH.imageSmoothingEnabled = true;
+    cH.drawImage(off, 0, 0, S, S);
+  }
+
+  const fmt = (v) => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
+  function marbleCount(fp) {
+    let c = 0;
+    for (let k = 0; k < px.length; k++) if (Math.hypot(px[k] - fp.x, py[k] - fp.y) < 0.02) c++;
+    return c;
+  }
+  function renderTable() {
+    $('fp-title').innerHTML = `Puntos fijos de <span style="text-transform:none">φ<sub>T</sub></span> · T = ${tSim.toFixed(2)}`;
+    const body = $('fp-body');
+    body.textContent = '';
+    const note = (text) => {
+      const tr = document.createElement('tr'), td = document.createElement('td');
+      td.colSpan = 5; td.style.whiteSpace = 'normal'; td.style.color = 'var(--muted)';
+      td.textContent = text; tr.appendChild(td); body.appendChild(tr);
+    };
+    if (phiInfo.identity) note('φ₀ es la identidad: todo punto es fijo.');
+    else if (phiInfo.region > 0.03) note(`Conjunto no aislado de puntos fijos: ≈ ${Math.round(phiInfo.region * 100)} % del disco.`);
+    if (!fixedPoints.length && !phiInfo.identity && !(phiInfo.region > 0.03)) note(lastArc ? 'Arcos enteros de puntos fijos en la frontera.' : 'Ninguno encontrado numéricamente.');
+    for (const fp of fixedPoints) {
+      const tr = document.createElement('tr');
+      const k = KIND[fp.kind];
+      tr.innerHTML =
+        `<td><span class="pill"><i style="background:${k.color()}"></i>${k.label}</span></td>` +
+        `<td class="num">${fmt(fp.x)}</td><td class="num">${fmt(fp.y)}</td>` +
+        `<td class="num">${fp.index === null ? '—' : (fp.index > 0 ? '+1' : '−1')}</td>` +
+        `<td class="num" data-count>${marbleCount(fp)}</td>`;
+      body.appendChild(tr);
+    }
+    if (lastArc && fixedPoints.length) note('Más arcos enteros de puntos fijos en la frontera.');
+  }
+  function refreshCounts() {
+    const cells = $('fp-body').querySelectorAll('[data-count]');
+    fixedPoints.forEach((fp, i) => { if (cells[i]) cells[i].textContent = marbleCount(fp); });
+  }
+  function renderDegree() {
+    const el = $('degree');
+    const w = vDeg;
+    const interior = equilibria.filter((p) => !p.boundary);
+    const hasDegen = interior.some((p) => p.index === null);
+    const sum = interior.reduce((s, p) => s + (p.index || 0), 0);
+    if (!w) { el.innerHTML = '<span>El campo no está definido en toda la circunferencia.</span>'; return; }
+    if (w.minMag < 1e-9) {
+      el.innerHTML = '<span>Grado de v en ∂D: no definido (v se anula en ∂D)</span>';
+      return;
+    }
+    const agree = !hasDegen && sum === w.degree;
+    el.innerHTML =
+      `<span>Grado de v en ∂D: <b class="val">${w.degree}</b></span>` +
+      `<span>Σ índices interiores: <b class="val">${hasDegen ? '?' : sum}</b>` +
+      (agree ? ' <span class="ok">✓</span>' : (hasDegen ? ' (cero degenerado)' : ' (falta algún cero)')) + '</span>' +
+      lefschetzLine();
+  }
+  function lefschetzLine() {
+    if (phiInfo.identity) return '';
+    const inner = fixedPoints.filter((p) => !p.boundary);
+    if (phiInfo.region > 0.03 || inner.some((p) => p.index === null)) return '<span>Σ índices de φ<sub>T</sub>: no definido</span>';
+    const L = inner.reduce((s, p) => s + p.index, 0);
+    const clean = !fixedPoints.some((p) => p.boundary);
+    return `<span>Σ índices de φ<sub>T</sub>: <b class="val">${L}</b>` +
+      (clean ? (L === 1 ? ' <span class="ok">✓ Lefschetz</span>' : ' (Lefschetz da 1: falta algún punto)') : ' (hay puntos en ∂D)') + '</span>';
+  }
+
+  // ---------- UI ----------
+  const presetSel = $('preset');
+  PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; presetSel.appendChild(o); });
+  presetSel.addEventListener('change', () => {
+    const p = PRESETS[+presetSel.value];
+    $('vx').value = p.vx; $('vy').value = p.vy;
+    applyField(true);
+  });
+
+  function applyField(resetMarbles) {
+    const err = $('err');
+    try {
+      const fx = compile($('vx').value), fy = compile($('vy').value);
+      FX = fx; FY = fy;
+      needR = fx.uses.has('r') || fy.uses.has('r'); needT = fx.uses.has('t') || fy.uses.has('t');
+      err.hidden = true;
+    } catch (e) {
+      err.textContent = e.message; err.hidden = false;
+      return;
+    }
+    // warn about undefined values
+    let bad = 0;
+    for (let k = 0; k < 200; k++) {
+      const a = (k / 200) * 2 * Math.PI, r = ((k * 37) % 200) / 200;
+      field(r * Math.cos(a), r * Math.sin(a), V);
+      if (!isFinite(V[0]) || !isFinite(V[1])) bad++;
+    }
+    if (bad) { err.textContent = `El campo no está definido en ${bad} de 200 puntos de prueba; allí las canicas se quedan quietas.`; err.hidden = false; }
+    px = p0x.slice(); py = p0y.slice(); resetTime();
+    drawField();
+    compute();
+  }
+  $('apply').addEventListener('click', () => applyField(true));
+
+  // Random smooth field: a few random Fourier modes per component, written as an editable formula.
+  function randomComponent() {
+    const num = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const signed = (v, first) => (v < 0 ? (first ? '-' : ' - ') : (first ? '' : ' + ')) + num(Math.abs(v));
+    const terms = [];
+    const n = 3;
+    for (let k = 0; k < n; k++) {
+      const amp = (0.4 + 0.6 * Math.random()) * (Math.random() < 0.5 ? -1 : 1);
+      const a = (Math.random() * 2 - 1) * 3, b = (Math.random() * 2 - 1) * 3;
+      const ph = Math.random() * 2 * Math.PI;
+      const fn = Math.random() < 0.5 ? 'sin' : 'cos';
+      terms.push(`${signed(amp, k === 0)}*${fn}(${num(a)}*x${signed(b, false)}*y + ${num(ph)})`);
+    }
+    return terms.join('');
+  }
+  $('random').addEventListener('click', () => {
+    $('vx').value = randomComponent();
+    $('vy').value = randomComponent();
+    applyField(true);
+  });
+  for (const id of ['vx', 'vy']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') applyField(true); });
+
+  $('place').addEventListener('click', () => {
+    const m = Math.max(1, Math.min(5000, Math.round(+$('m').value || 1)));
+    $('m').value = m;
+    placeMarbles(m); analyzePhi(); updateReadout();
+  });
+  $('clear').addEventListener('click', () => { placeMarbles(0); analyzePhi(); updateReadout(); });
+  $('reset').addEventListener('click', () => {
+    px = p0x.slice(); py = p0y.slice(); resetTime();
+    analyzePhi(); updateReadout();
+  });
+  const runBtn = $('run');
+  const setRunning = (v) => { running = v; runBtn.textContent = v ? 'Pausar' : 'Correr'; };
+  runBtn.addEventListener('click', () => setRunning(!running));
+  $('step').addEventListener('click', () => { advance(100); analyzePhi(); updateReadout(); });
+  $('show-heat').addEventListener('change', drawHeat);
+  const hIn = $('h'), spfIn = $('spf');
+  const syncSliders = () => {
+    h = +hIn.value; spf = +spfIn.value; epsHome = +$('eps').value;
+    $('h-val').textContent = h.toFixed(3); $('spf-val').textContent = spf; $('eps-val').textContent = epsHome.toFixed(3);
+  };
+  hIn.addEventListener('input', syncSliders); spfIn.addEventListener('input', syncSliders);
+  $('eps').addEventListener('input', () => { syncSliders(); drawTop(); updateReadout(); });
+  $('show-trails').addEventListener('change', (e) => { if (!e.target.checked) cT.clearRect(0, 0, S, S); });
+
+  stage.addEventListener('click', (e) => {
+    const rect = stage.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width) * 2 * SPAN - SPAN;
+    let y = SPAN - ((e.clientY - rect.top) / rect.height) * 2 * SPAN;
+    const d = Math.hypot(x, y);
+    if (d > 1) { x /= d; y /= d; }
+    px.push(x); py.push(y); p0x.push(x); p0y.push(y);
+    drawTop(); updateReadout();
+  });
+
+  function updateReadout() {
+    $('ro-t').textContent = tSim.toFixed(2);
+    $('ro-n').textContent = nIter;
+    $('ro-m').textContent = px.length;
+    let rest = 0;
+    for (let k = 0; k < px.length; k++) {
+      fmap(px[k], py[k], Q);
+      if (Math.hypot(Q[0] - px[k], Q[1] - py[k]) < 1e-5 * Math.max(h / 0.01, 0.2)) rest++;
+    }
+    $('ro-rest').textContent = rest;
+    let nh = 0;
+    for (let k = 0; k < px.length; k++) if (isHome(k)) nh++;
+    $('ro-home').textContent = nIter > 0 ? nh : '—';
+  }
+
+  const ox = [], oy = [];
+  function advance(n, budgetMs = Infinity) {
+    const trails = $('show-trails').checked;
+    if (trails) { ox.length = 0; oy.length = 0; for (let k = 0; k < px.length; k++) { ox.push(px[k]); oy.push(py[k]); } }
+    const t0 = performance.now();
+    for (let k = 0; k < n; k++) { stepMarbles(1); if (performance.now() - t0 > budgetMs) break; }
+    if (trails) {
+      cT.save();
+      cT.globalCompositeOperation = 'destination-out';
+      cT.fillStyle = 'rgba(0,0,0,0.045)';
+      cT.fillRect(0, 0, S, S);
+      cT.restore();
+      cT.strokeStyle = C.accent; cT.globalAlpha = 0.35; cT.lineWidth = 1;
+      cT.beginPath();
+      for (let k = 0; k < px.length; k++) { cT.moveTo(X(ox[k]), Y(oy[k])); cT.lineTo(X(px[k]), Y(py[k])); }
+      cT.stroke(); cT.globalAlpha = 1;
+    }
+    drawTop();
+  }
+
+  let frame = 0;
+  function loop() {
+    if (running) advance(spf, 14);
+    ++frame;
+    if (running && frame % 10 === 0) analyzePhi();
+    if (frame % 12 === 0) { updateReadout(); refreshCounts(); }
+    requestAnimationFrame(loop);
+  }
+
+  // theme changes
+  const onTheme = () => { readTokens(); drawField(); drawHeat(); drawTop(); renderTable(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme);
+  new MutationObserver(onTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new ResizeObserver(resize).observe(stage);
+
+  // boot
+  readTokens();
+  syncSliders();
+  setRunning(running);
+  $('vx').value = PRESETS[0].vx; $('vy').value = PRESETS[0].vy;
+  placeMarbles(+$('m').value);
+  resize();
+  applyField(false);
+  requestAnimationFrame(loop);
+})();
+</script>

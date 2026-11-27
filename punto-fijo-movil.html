@@ -1,0 +1,371 @@
+<title>Punto fijo móvil</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: una pantalla — disco a la izquierda, controles, fórmula y gráfica a la derecha. Tema blanco único. */
+:root {
+  --bg: #ffffff;
+  --ink: #151a24;
+  --muted: #687284;
+  --line: #e2e6ed;
+  --disk: #f5f7fa;
+  --accent: #2950d4;
+  --accent-ink: #ffffff;
+  --hot: #c2338a;
+  --warm: #b77a06;
+  --ok: #17905a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px; overflow: hidden;
+}
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+.stage-col { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage {
+  position: relative; aspect-ratio: 1; max-width: 100%;
+  width: min(100%, calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; border-left: 1px solid var(--line); padding-left: 16px; overflow: auto; }
+aside > * { flex-shrink: 0; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
+.group { display: grid; gap: 7px; }
+.group > h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--disk); color: var(--ink); padding: 7px 8px; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.formula { font-family: var(--font-mono); font-size: 12.5px; background: var(--disk); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.formula .k { color: var(--muted); }
+.row { display: flex; gap: 6px; align-items: center; }
+.row > * { min-width: 0; }
+.grow { flex: 1 1 0; }
+label.sl { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+button {
+  font: inherit; font-weight: 500; font-size: 13px; border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--disk); color: var(--ink); white-space: nowrap;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.val { font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.readout { font-size: 12.5px; display: grid; gap: 2px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--ink); font-weight: 500; font-family: var(--font-mono); }
+.ok { color: var(--ok); }
+.graph { width: 100%; aspect-ratio: 16 / 10; max-width: 100%; display: block; }
+.key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+@media (max-width: 760px) {
+  body { overflow: auto; height: auto; }
+  .app { height: auto; grid-template-columns: minmax(0, 1fr); }
+  .stage { width: 100%; }
+  aside { border-left: 0; padding-left: 0; overflow: visible; }
+}
+</style>
+
+<div class="app">
+  <div class="stage-col">
+    <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  </div>
+
+  <aside>
+    <h1>Punto fijo móvil</h1>
+
+    <div class="seg" role="group" aria-label="Ejemplo">
+      <button id="ex-b" aria-pressed="true">v depende de t</button>
+      <button id="ex-a" aria-pressed="false">v autónomo</button>
+    </div>
+
+    <div class="group">
+      <h2>Campo y solución exacta</h2>
+      <div class="formula" id="formula"></div>
+    </div>
+
+    <div class="group">
+      <h2>Tiempo</h2>
+      <div class="row">
+        <button class="primary" id="play">Reproducir</button>
+        <label class="sl grow" for="t"><span>t = <span class="val" id="t-val"></span></span>
+          <input type="range" id="t" min="0.02" max="12" step="0.01" value="1"></label>
+      </div>
+      <div class="row" id="params-b">
+        <label class="sl grow" for="R"><span>R = <span class="val" id="R-val"></span></span>
+          <input type="range" id="R" min="0.1" max="0.9" step="0.01" value="0.75"></label>
+        <label class="sl grow" for="w"><span>ω = <span class="val" id="w-val"></span></span>
+          <input type="range" id="w" min="0.2" max="8" step="0.01" value="2"></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Comprobación numérica</h2>
+      <div class="readout" id="readout"></div>
+    </div>
+
+    <div class="group">
+      <h2 id="graph-title"></h2>
+      <canvas class="graph" id="graph"></canvas>
+      <div class="key" id="key"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const TWO_PI = 2 * Math.PI;
+  let mode = 'b', t = 1, R = 0.75, w = 2, playing = false;
+
+  // ---------- B: v(p, t) = −(p − c(t)),  c(t) = R e^{iωt} ----------
+  // φ_t(p) = e^{−t} p + R (e^{iωt} − e^{−t}) / (1 + iω), so φ_t(p) = p has exactly one solution:
+  // p*(t) = R (e^{iωt} − e^{−t}) / ((1 + iω)(1 − e^{−t}))
+  function pstar(s) {
+    const e = Math.exp(-s);
+    const nr = Math.cos(w * s) - e, ni = Math.sin(w * s);
+    const dr = 1 - e, di = w * (1 - e), d2 = dr * dr + di * di;
+    return [R * (nr * dr + ni * di) / d2, R * (ni * dr - nr * di) / d2];
+  }
+  const vB = (x, y, s) => [-x + R * Math.cos(w * s), -y + R * Math.sin(w * s)];
+
+  // ---------- A: v(p) = ω(r)(−y, x), ω(r) = 2π / (1 + r²): circle of radius r has period 1 + r² ----------
+  // φ_t fixes p ≠ 0 iff t is a multiple of its period: r_k(t) = √(t/k − 1), k = 1, 2, …
+  const vA = (x, y) => { const om = TWO_PI / (1 + x * x + y * y); return [-om * y, om * x]; };
+  function radiiA(s) {
+    const out = [];
+    for (let k = 1; k <= Math.floor(s); k++) { const q = s / k - 1; if (q >= 0 && q <= 1) out.push({ k, r: Math.sqrt(q) }); }
+    return out;
+  }
+
+  // RK4 for both fields; returns final point (and optional path)
+  function flow(x, y, T, field, path) {
+    const n = Math.max(200, Math.ceil(T / 0.002)), dt = T / n;
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const k1 = field(x, y, s);
+      const k2 = field(x + 0.5 * dt * k1[0], y + 0.5 * dt * k1[1], s + 0.5 * dt);
+      const k3 = field(x + 0.5 * dt * k2[0], y + 0.5 * dt * k2[1], s + 0.5 * dt);
+      const k4 = field(x + dt * k3[0], y + dt * k3[1], s + dt);
+      x += (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+      y += (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+      s += dt;
+      if (path && i % 4 === 0) path.push([x, y]);
+    }
+    return [x, y];
+  }
+
+  // ---------- drawing ----------
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const gcv = $('graph'), g = gcv.getContext('2d');
+  const SPAN = 1.1;
+  let S = 600, GW = 320, GH = 200;
+  const X = (x) => ((x + SPAN) / (2 * SPAN)) * S;
+  const Y = (y) => ((SPAN - y) / (2 * SPAN)) * S;
+  const kColor = (k) => ['#2950d4', '#c2338a', '#17905a', '#7f45c8', '#0b8798', '#cf3f37', '#5b6577'][(k - 1) % 7];
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    S = $('stage').getBoundingClientRect().width;
+    cv.width = Math.round(S * dpr); cv.height = Math.round(S * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const gr = gcv.getBoundingClientRect(); GW = gr.width; GH = gr.height;
+    gcv.width = Math.round(GW * dpr); gcv.height = Math.round(GH * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function disk() {
+    ctx.clearRect(0, 0, S, S);
+    ctx.beginPath(); ctx.arc(X(0), Y(0), X(1) - X(0), 0, TWO_PI);
+    ctx.fillStyle = css('--disk'); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = css('--ink'); ctx.stroke();
+  }
+  function dot(x, y, r, fill, stroke) {
+    ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, TWO_PI);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  function label(x, y, text, color) {
+    ctx.font = '500 12px "IBM Plex Mono", monospace'; ctx.fillStyle = color;
+    ctx.fillText(text, X(x) + 7, Y(y) - 7);
+  }
+
+  function drawB() {
+    disk();
+    const tmax = +$('t').max;
+    // path of the centre c(t)
+    ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.strokeStyle = css('--muted');
+    ctx.beginPath(); ctx.arc(X(0), Y(0), X(R) - X(0), 0, TWO_PI); ctx.stroke(); ctx.setLineDash([]);
+    // the orbit that starts at p*(t) and comes back at time t
+    const p = pstar(t), path = [p];
+    flow(p[0], p[1], t, vB, path);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = css('--warm'); ctx.globalAlpha = 0.7;
+    ctx.beginPath(); path.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+    ctx.globalAlpha = 1;
+    // the curve t ↦ p*(t): traced part strong, the rest faint
+    const curve = (a, b, color, width, alpha) => {
+      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.beginPath();
+      const n = Math.max(2, Math.ceil((b - a) / 0.005));
+      for (let i = 0; i <= n; i++) { const [x, y] = pstar(a + (b - a) * i / n); i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    };
+    curve(0.005, tmax, css('--accent'), 1.5, 0.25);
+    curve(0.005, t, css('--accent'), 2.5, 1);
+    // integer times
+    for (let k = 1; k <= Math.floor(tmax); k++) {
+      const [x, y] = pstar(k);
+      dot(x, y, 4, '#ffffff', css('--accent'));
+      label(x, y, `t=${k}`, css('--muted'));
+    }
+    // centre c(t) and the fixed point p*(t)
+    dot(R * Math.cos(w * t), R * Math.sin(w * t), 4, css('--muted'));
+    dot(p[0], p[1], 7.5, css('--hot'));
+    return p;
+  }
+
+  function drawA() {
+    disk();
+    // a radial spoke and its image under φ_t: they cross exactly at the fixed points
+    ctx.lineWidth = 1.5; ctx.strokeStyle = css('--muted');
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(1), Y(0)); ctx.stroke();
+    ctx.strokeStyle = css('--warm'); ctx.beginPath();
+    for (let i = 0; i <= 600; i++) {
+      const r = i / 600, th = (TWO_PI / (1 + r * r)) * t;
+      const x = r * Math.cos(th), y = r * Math.sin(th);
+      i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y));
+    }
+    ctx.stroke();
+    // fixed set of φ_t: whole circles of radius r_k(t)
+    for (const { k, r } of radiiA(t)) {
+      ctx.lineWidth = 2.5; ctx.strokeStyle = kColor(k);
+      ctx.beginPath(); ctx.arc(X(0), Y(0), Math.max(0.5, X(r) - X(0)), 0, TWO_PI); ctx.stroke();
+      dot(r, 0, 5, kColor(k));
+      label(r, 0, `k=${k}`, kColor(k));
+    }
+    dot(0, 0, 6, css('--hot'));
+  }
+
+  function axes(xmax, ymin, ymax, ylab) {
+    g.clearRect(0, 0, GW, GH);
+    const pad = { l: 30, r: 8, t: 8, b: 20 };
+    const gx = (s) => pad.l + (s / xmax) * (GW - pad.l - pad.r);
+    const gy = (v) => pad.t + (1 - (v - ymin) / (ymax - ymin)) * (GH - pad.t - pad.b);
+    g.strokeStyle = css('--line'); g.lineWidth = 1; g.fillStyle = css('--muted');
+    g.font = '10px "IBM Plex Mono", monospace';
+    for (let s = 0; s <= xmax; s += 2) {
+      g.beginPath(); g.moveTo(gx(s), gy(ymin)); g.lineTo(gx(s), gy(ymax)); g.stroke();
+      g.fillText(String(s), gx(s) - 3, GH - 6);
+    }
+    for (const v of ylab) {
+      g.beginPath(); g.moveTo(gx(0), gy(v)); g.lineTo(gx(xmax), gy(v)); g.stroke();
+      g.fillText(String(v), 2, gy(v) + 3);
+    }
+    return { gx, gy };
+  }
+  function graphB() {
+    const tmax = +$('t').max, { gx, gy } = axes(tmax, -1, 1, [-1, 0, 1]);
+    const series = (idx, color) => {
+      g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+      for (let i = 0; i <= 600; i++) { const s = 0.005 + (tmax - 0.005) * i / 600, v = pstar(s)[idx]; i ? g.lineTo(gx(s), gy(v)) : g.moveTo(gx(s), gy(v)); }
+      g.stroke();
+    };
+    series(0, css('--accent')); series(1, css('--hot'));
+    g.strokeStyle = css('--ink'); g.lineWidth = 1; g.beginPath(); g.moveTo(gx(t), gy(-1)); g.lineTo(gx(t), gy(1)); g.stroke();
+  }
+  function graphA() {
+    const tmax = +$('t').max, { gx, gy } = axes(tmax, 0, 1, [0, 0.5, 1]);
+    for (let k = 1; k <= Math.floor(tmax); k++) {
+      g.strokeStyle = kColor(k); g.lineWidth = 1.8; g.beginPath();
+      for (let i = 0; i <= 200; i++) { const s = k + k * i / 200; if (s > tmax) break; const r = Math.sqrt(s / k - 1); i ? g.lineTo(gx(s), gy(r)) : g.moveTo(gx(s), gy(r)); }
+      g.stroke();
+    }
+    g.strokeStyle = css('--hot'); g.lineWidth = 1.8; g.beginPath(); g.moveTo(gx(0), gy(0)); g.lineTo(gx(tmax), gy(0)); g.stroke();
+    g.strokeStyle = css('--ink'); g.lineWidth = 1; g.beginPath(); g.moveTo(gx(t), gy(0)); g.lineTo(gx(t), gy(1)); g.stroke();
+  }
+
+  const f4 = (v) => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
+  function draw() {
+    $('t-val').textContent = t.toFixed(2);
+    $('R-val').textContent = R.toFixed(2);
+    $('w-val').textContent = w.toFixed(2);
+    if (mode === 'b') {
+      const p = drawB();
+      graphB();
+      const q = flow(p[0], p[1], t, vB);
+      const err = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      $('readout').innerHTML =
+        `<span>p*(t) = (<b>${f4(p[0])}</b>, <b>${f4(p[1])}</b>)</span>` +
+        `<span>|φ<sub>t</sub>(p*) − p*| con RK4 = <b>${err.toExponential(1)}</b>${err < 1e-6 ? ' <span class="ok">✓</span>' : ''}</span>` +
+        `<span>Es el único punto fijo de φ<sub>t</sub>.</span>`;
+    } else {
+      drawA();
+      graphA();
+      const rs = radiiA(t);
+      const lines = rs.map(({ k, r }) => {
+        const q = flow(r, 0, t, (x, y) => vA(x, y));
+        const err = Math.hypot(q[0] - r, q[1]);
+        return `<span style="color:${kColor(k)}">k = ${k}: r = <b>${f4(r)}</b>, error RK4 <b>${err.toExponential(1)}</b></span>`;
+      });
+      $('readout').innerHTML = `<span>Origen: siempre fijo</span>` + (lines.join('') || '<span>No hay círculos fijos para este t (t &lt; 1).</span>');
+    }
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('ex-a').setAttribute('aria-pressed', m === 'a'); $('ex-b').setAttribute('aria-pressed', m === 'b');
+    $('params-b').hidden = m !== 'b';
+    if (m === 'b') {
+      $('formula').innerHTML =
+        '<span>v(p, t) = −(p − c(t)),  c(t) = R·e<sup>iωt</sup></span>' +
+        '<span class="k">φ<sub>t</sub>(p) = e<sup>−t</sup>p + R(e<sup>iωt</sup> − e<sup>−t</sup>)/(1 + iω)</span>' +
+        '<span>p*(t) = R(e<sup>iωt</sup> − e<sup>−t</sup>) / ((1 + iω)(1 − e<sup>−t</sup>))</span>';
+      $('graph-title').textContent = 'Coordenadas de p*(t)';
+      $('key').innerHTML = `<span><i style="background:${css('--accent')}"></i>x*(t)</span><span><i style="background:${css('--hot')}"></i>y*(t)</span>` +
+        `<span><i style="background:${css('--warm')}"></i>órbita de p*(t) en [0, t]</span>`;
+    } else {
+      $('formula').innerHTML =
+        '<span>v(p) = 2π/(1 + r²) · (−y, x)</span>' +
+        '<span class="k">período del círculo de radio r: 1 + r²</span>' +
+        '<span>Fix(φ<sub>t</sub>) = {0} ∪ {r = √(t/k − 1)},  k = 1, 2, …</span>';
+      $('graph-title').textContent = 'Radio de los círculos fijos contra t';
+      $('key').innerHTML = `<span><i style="background:${css('--muted')}"></i>radio θ = 0</span><span><i style="background:${css('--warm')}"></i>su imagen por φ<sub>t</sub></span>`;
+    }
+    draw();
+  }
+
+  $('ex-a').addEventListener('click', () => setMode('a'));
+  $('ex-b').addEventListener('click', () => setMode('b'));
+  $('t').addEventListener('input', () => { t = +$('t').value; draw(); });
+  $('R').addEventListener('input', () => { R = +$('R').value; draw(); });
+  $('w').addEventListener('input', () => { w = +$('w').value; draw(); });
+  const playBtn = $('play');
+  playBtn.addEventListener('click', () => {
+    playing = !playing; playBtn.textContent = playing ? 'Pausar' : 'Reproducir';
+    if (playing && t >= +$('t').max - 0.01) t = +$('t').min;
+    last = performance.now();
+  });
+  let last = performance.now();
+  function loop(now) {
+    if (playing) {
+      t += ((now - last) / 1000) * 0.7;
+      if (t > +$('t').max) { t = +$('t').max; playing = false; playBtn.textContent = 'Reproducir'; }
+      $('t').value = t; draw();
+    }
+    last = now;
+    requestAnimationFrame(loop);
+  }
+  new ResizeObserver(resize).observe($('stage'));
+  setMode('b');
+  requestAnimationFrame(loop);
+})();
+</script>

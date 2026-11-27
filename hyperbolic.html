@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Panal hiperbólico {4,3,5}</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #04050b; font-family: system-ui, sans-serif; }
+    #hud { position: fixed; top: 12px; left: 12px; color: #e8eaf0; background: rgba(0,0,0,.55);
+           padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.5; max-width: 380px; }
+    #hud b { color: #9fd3ff; }
+    #hud a { color: #ffd479; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div><b>Panal hiperbólico {4,3,5}</b>: cubos con ángulos de 72°, cinco alrededor de cada arista (<span id="cells"></span> celdas).</div>
+    <div style="opacity:.75;margin-top:6px">
+      PC: clic para mirar · WASD + Espacio/Shift para moverte<br/>
+      VR: stick izq. moverse · stick der. girar / subir-bajar<br/>
+      Disparar: mantén clic o gatillo para ver la geodésica, suelta para lanzar · T / agarre: estelas permanentes
+    </div>
+    <div id="persist" style="color:#ffd479"></div>
+    <div style="margin-top:6px"><a href="thurston.html">← Las ocho geometrías</a></div>
+  </div>
+  <script type="module" src="/src/hyperbolic.js"></script>
+</body>
+</html>

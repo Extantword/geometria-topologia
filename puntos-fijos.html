@@ -1,0 +1,913 @@
+<title>Puntos fijos del flujo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: una sola pantalla — disco a la izquierda (mapa de |φ_T(p) − p| calculado en GPU), barra de control a la derecha. Tema blanco único. */
+:root {
+  --bg: #ffffff;
+  --ink: #151a24;
+  --muted: #687284;
+  --line: #e2e6ed;
+  --disk: #f5f7fa;
+  --accent: #2950d4;
+  --accent-ink: #ffffff;
+  --sink: #17905a;
+  --source: #cf3f37;
+  --saddle: #b77a06;
+  --center: #7f45c8;
+  --bnd: #0b8798;
+  --periodic: #c2338a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px;
+  overflow: hidden;
+}
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+.stage-col { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage {
+  position: relative; aspect-ratio: 1;
+  width: min(100%, calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  max-width: 100%;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.readout {
+  position: absolute; left: 0; top: 0; display: grid; gap: 1px; pointer-events: none;
+  font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.readout b { color: var(--ink); font-weight: 500; }
+.legend {
+  position: absolute; right: 0; top: 0; display: grid; gap: 3px; pointer-events: none;
+  font-size: 11px; color: var(--muted); justify-items: end;
+}
+.ramp { width: 120px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, #1c3aa9, #7f97e6, #f5f7fa); border: 1px solid var(--line); }
+.ramp-labels { width: 120px; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; }
+
+aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; border-left: 1px solid var(--line); padding-left: 16px; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
+.group { display: grid; gap: 7px; }
+.group > h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; gap: 6px; align-items: center; }
+.row > * { min-width: 0; }
+.grow { flex: 1 1 0; }
+input[type="text"], input[type="number"], select {
+  font: inherit; color: var(--ink); background: var(--disk); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100%;
+}
+input[type="text"] { font-family: var(--font-mono); font-size: 13px; }
+.fx { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+.fx span { font-family: var(--font-mono); font-size: 13px; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.sliders label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+.checks { display: flex; gap: 14px; flex-wrap: wrap; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+button {
+  font: inherit; font-weight: 500; font-size: 13px; border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--disk); color: var(--ink); white-space: nowrap;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:hover { filter: brightness(0.97); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.err { font-size: 12px; color: var(--source); margin: 0; }
+.val { font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.tsel { display: grid; gap: 2px; }
+.lbl { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.fp { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.summary { font-size: 12.5px; display: grid; gap: 1px; color: var(--muted); }
+.summary b { color: var(--ink); font-weight: 500; font-family: var(--font-mono); }
+.ok { color: var(--sink); }
+.table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+th.num { text-align: right; }
+td { padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num { font-family: var(--font-mono); text-align: right; }
+.pill { display: inline-flex; align-items: center; gap: 6px; }
+.pill i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+
+@media (max-width: 760px) {
+  body { overflow: auto; height: auto; }
+  .app { height: auto; grid-template-columns: minmax(0, 1fr); }
+  .stage { width: 100%; }
+  aside { border-left: 0; padding-left: 0; }
+  .table-wrap { max-height: 260px; }
+}
+</style>
+
+<div class="app">
+  <div class="stage-col">
+    <div class="stage" id="stage">
+      <canvas id="cv-gl"></canvas>
+      <canvas id="cv-static"></canvas>
+      <canvas id="cv-marks"></canvas>
+      <div class="readout">
+        <span>T <b id="ro-t">0.00</b></span>
+        <span>pasos <b id="ro-n">0</b></span>
+        <span>malla <b id="ro-grid"></b></span>
+      </div>
+      <div class="legend" id="legend" hidden>
+        <span>|φ<sub>T</sub>(p) − p|</span>
+        <div class="ramp"></div>
+        <div class="ramp-labels"><span>10⁻⁴</span><span>10⁻²</span><span>0.3</span></div>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <h1>Puntos fijos del flujo</h1>
+
+    <div class="group">
+      <h2>Campo</h2>
+      <select id="preset" aria-label="Ejemplo de campo"></select>
+      <div class="fx">
+        <span>v<sub>x</sub></span><input type="text" id="vx" spellcheck="false" autocomplete="off" aria-label="Componente x">
+        <span>v<sub>y</sub></span><input type="text" id="vy" spellcheck="false" autocomplete="off" aria-label="Componente y">
+      </div>
+      <div class="row">
+        <button class="primary grow" id="apply">Aplicar campo</button>
+        <button class="grow" id="random">Aleatorio</button>
+      </div>
+      <p class="err" id="err" role="status" hidden></p>
+    </div>
+
+    <div class="group">
+      <h2>Dinámica</h2>
+      <div class="row">
+        <button class="primary grow" id="run">Correr</button>
+        <button id="step">+100</button>
+        <button id="reset">T = 0</button>
+      </div>
+      <div class="row">
+        <span class="lbl">Ir a T =</span>
+        <input class="grow" type="number" id="goto" min="0" step="0.01" value="6.28" aria-label="Tiempo objetivo">
+        <button id="go">Ir</button>
+      </div>
+      <div class="sliders">
+        <label for="res"><span>malla</span>
+          <select id="res">
+            <option value="512">512 × 512</option>
+            <option value="1024" selected>1024 × 1024</option>
+            <option value="2048">2048 × 2048</option>
+          </select></label>
+        <label for="h"><span>h = <span class="val" id="h-val"></span></span>
+          <input type="range" id="h" min="0.002" max="0.05" step="0.001" value="0.01"></label>
+        <label for="spf"><span>velocidad <span class="val" id="spf-val"></span></span>
+          <input type="range" id="spf" min="1" max="60" step="1" value="8"></label>
+        <label for="eps"><span>ε casi fijo = <span class="val" id="eps-val"></span></span>
+          <input type="range" id="eps" min="-5" max="-2" step="0.25" value="-3.5"></label>
+      </div>
+      <div class="checks">
+        <label class="check" for="show-heat"><input type="checkbox" id="show-heat"> Mapa</label>
+        <label class="check" for="show-arrows"><input type="checkbox" id="show-arrows" checked> Flechas</label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Tiempos discretos</h2>
+      <div class="row">
+        <span class="lbl">Δt</span><input class="grow" type="number" id="dt" min="0.05" step="0.05" value="1" aria-label="Paso de tiempo">
+        <span class="lbl">hasta</span><input class="grow" type="number" id="tmax" min="0.1" step="1" value="8" aria-label="Tiempo final">
+        <button class="primary" id="discrete">Calcular</button>
+      </div>
+      <label class="tsel" for="tsel"><span class="lbl">Mostrar: <span class="val" id="tsel-val">—</span></span>
+        <input type="range" id="tsel" min="0" max="0" step="1" value="0" disabled></label>
+    </div>
+
+    <div class="group fp">
+      <h2 id="fp-title">Puntos fijos</h2>
+      <div class="summary" id="summary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo</th><th class="num">x</th><th class="num">y</th><th class="num">Índ.</th></tr></thead>
+          <tbody id="fp-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- expression parser → AST → JS closure and GLSL ----------
+  const FUNCS = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'ln',
+    'sqrt', 'abs', 'sign', 'floor', 'atan2', 'min', 'max', 'pow'];
+  const VARS = { x: 'x', y: 'y', r: 'r', t: 't', theta: 't' };
+  const CONSTS = { pi: Math.PI, e: Math.E };
+
+  function parse(src) {
+    const s = src.replace(/\s+/g, '').replace(/\*\*/g, '^').replace(/−/g, '-');
+    if (!s) throw new Error('La expresión está vacía.');
+    let i = 0;
+    const fail = (msg) => { throw new Error(msg + (i < s.length ? ` (cerca de «${s.slice(i, i + 8)}»)` : '')); };
+    function expr() {
+      let a = term();
+      while (s[i] === '+' || s[i] === '-') { const op = s[i++]; a = { k: 'bin', op, a, b: term() }; }
+      return a;
+    }
+    function term() {
+      let a = unary();
+      while (s[i] === '*' || s[i] === '/') { const op = s[i++]; a = { k: 'bin', op, a, b: unary() }; }
+      return a;
+    }
+    function unary() {
+      if (s[i] === '-') { i++; return { k: 'neg', a: unary() }; }
+      if (s[i] === '+') { i++; return unary(); }
+      return power();
+    }
+    function power() {
+      const a = atom();
+      if (s[i] === '^') { i++; return { k: 'pow', a, b: unary() }; }
+      return a;
+    }
+    function atom() {
+      if (s[i] === '(') { i++; const a = expr(); if (s[i] !== ')') fail('Falta un «)»'); i++; return a; }
+      let m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
+      if (m) { i += m[0].length; return { k: 'num', v: parseFloat(m[0]) }; }
+      m = /^[a-z_][a-z0-9_]*/i.exec(s.slice(i));
+      if (m) {
+        const name = m[0].toLowerCase(); i += m[0].length;
+        if (s[i] === '(') {
+          i++;
+          const args = [];
+          if (s[i] !== ')') { args.push(expr()); while (s[i] === ',') { i++; args.push(expr()); } }
+          if (s[i] !== ')') fail('Falta un «)»');
+          i++;
+          if (!FUNCS.includes(name)) fail(`No conozco la función «${name}»`);
+          const two = ['atan2', 'min', 'max', 'pow'].includes(name);
+          if (args.length !== (two ? 2 : 1)) fail(`«${name}» recibe ${two ? 2 : 1} argumento(s)`);
+          return { k: 'call', f: name, args };
+        }
+        if (name in VARS) return { k: 'var', n: VARS[name] };
+        if (name in CONSTS) return { k: 'num', v: CONSTS[name] };
+        fail(`No conozco la variable «${name}»`);
+      }
+      fail('Falta un número, una variable o un paréntesis');
+    }
+    const ast = expr();
+    if (i < s.length) fail('Sobra texto');
+    return ast;
+  }
+
+  const JSF = { ln: Math.log };
+  function toJS(n) {
+    switch (n.k) {
+      case 'num': { const v = n.v; return () => v; }
+      case 'var': { const k = n.n; return (e) => e[k]; }
+      case 'neg': { const a = toJS(n.a); return (e) => -a(e); }
+      case 'pow': { const a = toJS(n.a), b = toJS(n.b); return (e) => Math.pow(a(e), b(e)); }
+      case 'bin': {
+        const a = toJS(n.a), b = toJS(n.b);
+        return n.op === '+' ? (e) => a(e) + b(e) : n.op === '-' ? (e) => a(e) - b(e) : n.op === '*' ? (e) => a(e) * b(e) : (e) => a(e) / b(e);
+      }
+      case 'call': {
+        const f = JSF[n.f] || Math[n.f];
+        if (n.args.length === 1) { const a = toJS(n.args[0]); return (e) => f(a(e)); }
+        const a = toJS(n.args[0]), b = toJS(n.args[1]); return (e) => f(a(e), b(e));
+      }
+    }
+  }
+  const glNum = (v) => { let s = String(v); if (!/[.e]/i.test(s)) s += '.0'; return v < 0 ? `(${s})` : s; };
+  function toGLSL(n) {
+    switch (n.k) {
+      case 'num': return glNum(n.v);
+      case 'var': return n.n;
+      case 'neg': return `(-${toGLSL(n.a)})`;
+      case 'bin': return `(${toGLSL(n.a)} ${n.op} ${toGLSL(n.b)})`;
+      case 'pow': {
+        // integer powers as products, so negative bases work like in JS
+        let e = null;
+        if (n.b.k === 'num') e = n.b.v; else if (n.b.k === 'neg' && n.b.a.k === 'num') e = -n.b.a.v;
+        if (e !== null && Number.isInteger(e) && Math.abs(e) <= 12) {
+          if (e === 0) return '1.0';
+          const base = toGLSL(n.a);
+          const prod = `(${Array(Math.abs(e)).fill(`(${base})`).join('*')})`;
+          return e > 0 ? prod : `(1.0/${prod})`;
+        }
+        return `pow(${toGLSL(n.a)}, ${toGLSL(n.b)})`;
+      }
+      case 'call': {
+        const a = n.args.map(toGLSL);
+        const map = { ln: 'log', atan2: 'atan' };
+        return `${map[n.f] || n.f}(${a.join(', ')})`;
+      }
+    }
+  }
+  const usesVar = (n, v) => n.k === 'var' ? n.n === v : n.k === 'num' ? false
+    : n.k === 'call' ? n.args.some((a) => usesVar(a, v)) : usesVar(n.a, v) || (n.b ? usesVar(n.b, v) : false);
+
+  // ---------- field (CPU copy, for arrows and classifying equilibria) ----------
+  const PRESETS = [
+    { name: 'Dos sumideros y una silla', vx: '3*x*(0.36 - x^2)', vy: '-y' },
+    { name: 'Espiral hacia un foco', vx: '-(x - 0.3) - 1.5*(y + 0.2)', vy: '1.5*(x - 0.3) - (y + 0.2)' },
+    { name: 'Viento constante (punto fijo en la frontera)', vx: '1', vy: '0.4' },
+    { name: 'Rotación pura (un centro)', vx: '-y', vy: 'x' },
+    { name: 'Ciclo límite de Van der Pol', vx: 'y', vy: '11*(0.09 - x^2)*y - x' },
+    { name: 'Sumidero rodeado de tres sillas', vx: 'x^2 - y^2 - 0.3*x', vy: '-2*x*y - 0.3*y' },
+  ];
+  let FX = () => 0, FY = () => 0;
+  const env = { x: 0, y: 0, r: 0, t: 0 };
+  const V = [0, 0];
+  function field(x, y, out) {
+    env.x = x; env.y = y; env.r = Math.hypot(x, y); env.t = Math.atan2(y, x);
+    out[0] = FX(env); out[1] = FY(env); return out;
+  }
+  function jacobian(x, y) {
+    const e = 1e-6, a = [0, 0], b = [0, 0];
+    field(x + e, y, a); field(x - e, y, b);
+    const fxx = (a[0] - b[0]) / (2 * e), fyx = (a[1] - b[1]) / (2 * e);
+    field(x, y + e, a); field(x, y - e, b);
+    const fxy = (a[0] - b[0]) / (2 * e), fyy = (a[1] - b[1]) / (2 * e);
+    return [fxx, fxy, fyx, fyy];
+  }
+  function newtonV(x, y) {
+    for (let it = 0; it < 40; it++) {
+      field(x, y, V);
+      const vx = V[0], vy = V[1];
+      if (!isFinite(vx) || !isFinite(vy)) return null;
+      if (Math.hypot(vx, vy) < 1e-12) return [x, y];
+      const [a, b, c, d] = jacobian(x, y);
+      const det = a * d - b * c;
+      if (!isFinite(det) || Math.abs(det) < 1e-14) return null;
+      let dx = -(d * vx - b * vy) / det, dy = -(-c * vx + a * vy) / det;
+      const sl = Math.hypot(dx, dy);
+      if (sl > 0.05) { dx *= 0.05 / sl; dy *= 0.05 / sl; }
+      x += dx; y += dy;
+    }
+    field(x, y, V);
+    return Math.hypot(V[0], V[1]) < 1e-8 ? [x, y] : null;
+  }
+  function classifyV(x, y) {
+    const [a, b, c, d] = jacobian(x, y);
+    const tr = a + d, det = a * d - b * c;
+    const sc = Math.max(1e-12, Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d));
+    if (Math.abs(det) < 1e-6 * sc * sc) return 'degen';
+    if (det < 0) return 'saddle';
+    if (Math.abs(tr) < 1e-5 * sc) return 'center';
+    return tr < 0 ? 'sink' : 'source';
+  }
+
+  // ---------- WebGL2 setup ----------
+  const stage = $('stage');
+  const glc = $('cv-gl'), cvS = $('cv-static'), cvM = $('cv-marks');
+  const cS = cvS.getContext('2d'), cM = cvM.getContext('2d');
+  const gl = glc.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+  const errBox = $('err');
+  function showErr(msg) { errBox.textContent = msg; errBox.hidden = !msg; }
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
+    showErr('Este navegador no tiene WebGL2 con texturas de punto flotante, que hace falta para la malla.');
+    return;
+  }
+  const SPAN = 1.12;          // visible square [-SPAN, SPAN]^2
+  const L = 1.01;             // grid square [-L, L]^2 (a bit past the disk, to catch boundary fixed points)
+  let N = 1024;
+
+  const VS = `#version 300 es
+  void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+  const stepFS = (ex, ey) => `#version 300 es
+  precision highp float;
+  uniform sampler2D uState;
+  uniform float uH;
+  out vec4 o;
+  vec2 field(vec2 p) {
+    float x = p.x, y = p.y;
+    float r = length(p);
+    float t = atan(p.y, p.x);
+    return vec2(${ex}, ${ey});
+  }
+  void main() {
+    vec2 p = texelFetch(uState, ivec2(gl_FragCoord.xy), 0).xy;
+    vec2 k1 = field(p);
+    vec2 k2 = field(p + 0.5 * uH * k1);
+    vec2 k3 = field(p + 0.5 * uH * k2);
+    vec2 k4 = field(p + uH * k3);
+    vec2 q = p + uH / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+    if (any(isnan(q)) || any(isinf(q))) q = p;
+    float d = length(q);
+    if (d > 1.0) q /= d;
+    o = vec4(q, 0.0, 1.0);
+  }`;
+
+  // per grid cell: winding number of g = φ_T(p) − p around the cell, and whether the node is "almost fixed"
+  const analysisFS = `#version 300 es
+  precision highp float;
+  uniform sampler2D uState, uP0;
+  uniform int uN;
+  uniform float uEps, uFloor;
+  out vec4 o;
+  vec2 g(ivec2 c) { return texelFetch(uState, c, 0).xy - texelFetch(uP0, c, 0).xy; }
+  float ang(vec2 a, vec2 b) { return atan(a.x * b.y - a.y * b.x, dot(a, b)); }
+  void main() {
+    ivec2 c = ivec2(gl_FragCoord.xy);
+    vec2 ga = g(c);
+    float nearF = length(ga) < uEps ? 1.0 : 0.0;
+    float w = 0.0;
+    if (c.x < uN - 1 && c.y < uN - 1) {
+      vec2 gb = g(c + ivec2(1, 0)), gc = g(c + ivec2(1, 1)), gd = g(c + ivec2(0, 1));
+      float tot = ang(ga, gb) + ang(gb, gc) + ang(gc, gd) + ang(gd, ga);
+      w = floor(tot / 6.28318530718 + 0.5);
+      // below float32 rounding noise (relative to |p|) the direction of g is meaningless
+      float floorC = uFloor * (length(texelFetch(uP0, c, 0).xy) + 0.01);
+      if (max(max(length(ga), length(gb)), max(length(gc), length(gd))) < floorC) w = 0.0;
+    }
+    o = vec4((w + 128.0) / 255.0, nearF, 0.0, 1.0);
+  }`;
+
+  const displayFS = `#version 300 es
+  precision highp float;
+  uniform sampler2D uState, uP0;
+  uniform vec2 uRes;
+  uniform float uSpan, uL;
+  uniform int uN;
+  uniform int uShow;
+  out vec4 o;
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uRes;
+    vec2 w = -uSpan + uv * 2.0 * uSpan;
+    float rr = length(w);
+    vec3 white = vec3(1.0);
+    vec3 disk = vec3(0.961, 0.969, 0.980);
+    if (rr > 1.0) { o = vec4(white, 1.0); return; }
+    if (uShow == 0) { o = vec4(disk, 1.0); return; }
+    ivec2 c = clamp(ivec2(floor((w + uL) / (2.0 * uL) * float(uN))), ivec2(0), ivec2(uN - 1));
+    vec2 gv = texelFetch(uState, c, 0).xy - texelFetch(uP0, c, 0).xy;
+    float m = length(gv);
+    float t = clamp((log(m + 1e-12) / log(10.0) + 4.0) / 3.5, 0.0, 1.0);
+    vec3 dark = vec3(0.110, 0.227, 0.663), mid = vec3(0.498, 0.592, 0.902);
+    vec3 col = t < 0.5 ? mix(dark, mid, t * 2.0) : mix(mid, disk, (t - 0.5) * 2.0);
+    o = vec4(col, 1.0);
+  }`;
+
+  function compileProgram(fs) {
+    const mk = (type, src) => {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let k = 0; k < n; k++) { const info = gl.getActiveUniform(p, k); u[info.name] = gl.getUniformLocation(p, info.name); }
+    return { p, u };
+  }
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const progAnalysis = compileProgram(analysisFS);
+  const progDisplay = compileProgram(displayFS);
+  let progStep = null;
+
+  function makeTex(internal, format, type, data) {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, N, N, 0, format, type, data);
+    return t;
+  }
+  function makeFbo(tex) {
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return f;
+  }
+  let texP0, texS = [], fboS = [], texA, fboA, cur = 0, initData, readBuf;
+  function freeGrid() {
+    for (const t of [texP0, texA, ...texS]) if (t) gl.deleteTexture(t);
+    for (const f of [fboA, ...fboS]) if (f) gl.deleteFramebuffer(f);
+  }
+  function buildGrid() {
+    freeGrid();
+    const p0 = new Float32Array(N * N * 4);
+    initData = new Float32Array(N * N * 4);
+    const dx = (2 * L) / N;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -L + (i + 0.5) * dx, y = -L + (j + 0.5) * dx, k = (j * N + i) * 4;
+      p0[k] = x; p0[k + 1] = y;
+      // nodes outside the disk start at their radial projection; g = φ_T(ρ p) − p never vanishes there
+      const d = Math.hypot(x, y), s = d > 1 ? 1 / d : 1;
+      initData[k] = x * s; initData[k + 1] = y * s;
+    }
+    texP0 = makeTex(gl.RGBA32F, gl.RGBA, gl.FLOAT, p0);
+    texS = [makeTex(gl.RGBA32F, gl.RGBA, gl.FLOAT, initData), makeTex(gl.RGBA32F, gl.RGBA, gl.FLOAT, initData)];
+    fboS = texS.map(makeFbo);
+    texA = makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    fboA = makeFbo(texA);
+    readBuf = new Uint8Array(N * N * 4);
+    cur = 0;
+    $('ro-grid').textContent = `${N}×${N}`;
+  }
+  function resetState() {
+    for (const t of texS) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, initData); }
+    cur = 0; tSim = 0; nIter = 0; pending = 0;
+  }
+  const bindTex = (unit, tex, loc) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); };
+
+  function gpuSteps(n) {
+    if (!progStep || n <= 0) return;
+    gl.useProgram(progStep.p);
+    gl.viewport(0, 0, N, N);
+    gl.uniform1f(progStep.u.uH, h);
+    for (let s = 0; s < n; s++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboS[1 - cur]);
+      bindTex(0, texS[cur], progStep.u.uState);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cur = 1 - cur;
+    }
+    tSim += n * h; nIter += n;
+  }
+
+  function display() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, glc.width, glc.height);
+    const P = progDisplay;
+    gl.useProgram(P.p);
+    bindTex(0, texS[cur], P.u.uState);
+    bindTex(1, texP0, P.u.uP0);
+    gl.uniform2f(P.u.uRes, glc.width, glc.height);
+    gl.uniform1f(P.u.uSpan, SPAN); gl.uniform1f(P.u.uL, L);
+    gl.uniform1i(P.u.uN, N);
+    gl.uniform1i(P.u.uShow, $('show-heat').checked && nIter > 0 ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // ---------- state ----------
+  let h = 0.01, spf = 8, eps = Math.pow(10, -3.5), running = false, pending = 0;
+  let tSim = 0, nIter = 0;
+  let points = [], info = { identity: true, near: 0 };
+
+  // ---------- analysis: read back windings and cluster ----------
+  function analyze() {
+    if (nIter === 0) { points = []; info = { identity: true, near: 1 }; render(); return; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+    gl.viewport(0, 0, N, N);
+    const P = progAnalysis;
+    gl.useProgram(P.p);
+    bindTex(0, texS[cur], P.u.uState);
+    bindTex(1, texP0, P.u.uP0);
+    gl.uniform1i(P.u.uN, N); gl.uniform1f(P.u.uEps, eps); gl.uniform1f(P.u.uFloor, 4e-7 * Math.sqrt(1 + nIter));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, readBuf);
+
+    const dx = (2 * L) / N;
+    // share of the disk that is almost fixed
+    let inDisk = 0, near = 0;
+    for (let j = 0; j < N; j++) {
+      const y = -L + (j + 0.5) * dx;
+      for (let i = 0; i < N; i++) {
+        const x = -L + (i + 0.5) * dx;
+        if (x * x + y * y > 1) continue;
+        inDisk++;
+        if (readBuf[(j * N + i) * 4 + 1] > 127) near++;
+      }
+    }
+    // cells with nonzero winding of φ_T(p) − p
+    const cells = [];
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+      const w = readBuf[(j * N + i) * 4] - 128;
+      if (!w) continue;
+      cells.push({ i, j, w });
+      if (cells.length > 20000) break;
+    }
+    // cluster neighbouring cells; a cluster whose indices cancel is dropped
+    const used = new Uint8Array(cells.length);
+    const byKey = new Map(cells.map((c, k) => [c.j * N + c.i, k]));
+    const groups = [];
+    for (let k = 0; k < cells.length; k++) {
+      if (used[k]) continue;
+      const stack = [k]; used[k] = 1;
+      let sx = 0, sy = 0, cnt = 0, w = 0;
+      while (stack.length) {
+        const c = cells[stack.pop()];
+        sx += c.i; sy += c.j; cnt++; w += c.w;
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+          const q = byKey.get((c.j + b) * N + (c.i + a));
+          if (q !== undefined && !used[q]) { used[q] = 1; stack.push(q); }
+        }
+      }
+      if (w === 0) continue;
+      groups.push({ x: -L + (sx / cnt + 1) * dx, y: -L + (sy / cnt + 1) * dx, index: w });
+    }
+    // label: equilibrium of v (fixed for every T), boundary point, or a point that returns at time T
+    const cell = dx * 3;
+    points = groups.map((g) => {
+      const z = newtonV(g.x, g.y);
+      if (z && Math.hypot(z[0] - g.x, z[1] - g.y) < cell && Math.hypot(z[0], z[1]) <= 1 + 1e-9) {
+        return { x: z[0], y: z[1], index: g.index, kind: classifyV(z[0], z[1]) };
+      }
+      if (Math.hypot(g.x, g.y) > 1 - cell) {
+        const d = Math.hypot(g.x, g.y);
+        return { x: g.x / d, y: g.y / d, index: g.index, kind: 'boundary' };
+      }
+      return { ...g, kind: 'periodic' };
+    });
+    points.sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind) || a.x - b.x || a.y - b.y);
+    info = { identity: false, near: near / inDisk, truncated: cells.length > 20000 };
+    render();
+  }
+  const KIND = {
+    sink: { label: 'Equilibrio: sumidero', color: '--sink' },
+    source: { label: 'Equilibrio: fuente', color: '--source' },
+    saddle: { label: 'Equilibrio: silla', color: '--saddle' },
+    center: { label: 'Equilibrio: centro', color: '--center' },
+    degen: { label: 'Equilibrio degenerado', color: '--muted' },
+    boundary: { label: 'Frontera', color: '--bnd' },
+    periodic: { label: 'Regresa en T', color: '--periodic' },
+  };
+  // ---------- discrete times t = Δt, 2Δt, …: fixed points of each φ_t ----------
+  let disc = null;   // { times, k, results: [{ t, points }], done }
+  const tColor = (k, K) => `hsl(${Math.round(222 + 118 * (K > 1 ? k / (K - 1) : 0))} 72% ${44 - 6 * (K > 1 ? k / (K - 1) : 0)}%)`;
+  function clearDiscrete() {
+    disc = null;
+    const sl = $('tsel'); sl.max = 0; sl.value = 0; sl.disabled = true; $('tsel-val').textContent = '—';
+  }
+  function startDiscrete() {
+    const dt = Math.max(0.01, +$('dt').value || 1), tmax = Math.max(dt, +$('tmax').value || 8);
+    const times = [];
+    for (let k = 1; k * dt <= tmax + 1e-9 && k <= 200; k++) times.push(k * dt);
+    setRunning(false); resetState();
+    disc = { times, k: 0, results: [], done: false };
+    pending = Math.max(1, Math.round(times[0] / h));
+    render();
+  }
+  function discreteSegmentDone() {
+    analyze();
+    disc.results.push({ t: disc.times[disc.k], points: points.map((p) => ({ ...p })) });
+    disc.k++;
+    if (disc.k < disc.times.length) pending = Math.max(1, Math.round(disc.times[disc.k] / h) - nIter);
+    else {
+      disc.done = true;
+      const sl = $('tsel'); sl.max = disc.results.length; sl.value = 0; sl.disabled = false;
+      $('tsel-val').textContent = 'todos los t';
+    }
+    render();
+  }
+  const kindOrder = (k) => Object.keys(KIND).indexOf(k);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  // ---------- rendering of overlays and table ----------
+  let S = 600, DPR = 1;
+  const X = (x) => ((x + SPAN) / (2 * SPAN)) * S;
+  const Y = (y) => ((SPAN - y) / (2 * SPAN)) * S;
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    S = rect.width; DPR = Math.min(devicePixelRatio || 1, 2);
+    for (const c of [glc, cvS, cvM]) { c.width = Math.round(S * DPR); c.height = Math.round(S * DPR); }
+    cS.setTransform(DPR, 0, 0, DPR, 0, 0); cM.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawStatic(); drawMarks(); display();
+  }
+  function drawStatic() {
+    const ctx = cS;
+    ctx.clearRect(0, 0, S, S);
+    if ($('show-arrows').checked) {
+      const n = S < 420 ? 15 : 21, step = 2 / (n - 1), pts = [];
+      let maxMag = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = -1 + i * step, y = -1 + j * step;
+        if (x * x + y * y > 0.985) continue;
+        field(x, y, V);
+        const mag = Math.hypot(V[0], V[1]);
+        if (!isFinite(mag)) continue;
+        pts.push([x, y, V[0], V[1], mag]); maxMag = Math.max(maxMag, mag);
+      }
+      const cellPx = X(step) - X(0);
+      ctx.strokeStyle = css('--ink'); ctx.fillStyle = css('--ink');
+      for (const [x, y, vx, vy, mag] of pts) {
+        if (mag < 1e-12 || !maxMag) continue;
+        const rel = Math.sqrt(mag / maxMag), len = cellPx * (0.25 + 0.55 * rel);
+        const ux = vx / mag, uy = -vy / mag;
+        const x0 = X(x) - ux * len / 2, y0 = Y(y) - uy * len / 2, x1 = x0 + ux * len, y1 = y0 + uy * len;
+        ctx.globalAlpha = 0.22 + 0.25 * rel; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        const ah = Math.min(4.5, len * 0.4);
+        ctx.beginPath(); ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - ux * ah - uy * ah * 0.55, y1 - uy * ah + ux * ah * 0.55);
+        ctx.lineTo(x1 - ux * ah + uy * ah * 0.55, y1 - uy * ah - ux * ah * 0.55);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.beginPath(); ctx.arc(X(0), Y(0), X(1) - X(0), 0, 2 * Math.PI);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = css('--ink'); ctx.stroke();
+  }
+  function drawMarks() {
+    const ctx = cM;
+    ctx.clearRect(0, 0, S, S);
+    if (disc) {
+      const K = disc.times.length, sel = +$('tsel').value;
+      disc.results.forEach((res, k) => {
+        if (sel && sel !== k + 1) return;
+        const col = tColor(k, K), r = sel ? 6 : 4.5;
+        for (const p of res.points) {
+          const x = X(p.x), y = Y(p.y);
+          ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+          if (p.index > 0) { ctx.fillStyle = col; ctx.fill(); }
+          else { ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke(); }
+        }
+      });
+      return;
+    }
+    const r = points.length > 150 ? 4 : 6.5;
+    for (const p of points) {
+      const x = X(p.x), y = Y(p.y), col = css(KIND[p.kind].color);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (p.kind === 'periodic') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
+      else if (p.kind === 'boundary') ctx.rect(x - r + 1, y - r + 1, 2 * r - 2, 2 * r - 2);
+      else ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      if (p.index < 0) {   // index −1: cross inside
+        ctx.beginPath(); ctx.moveTo(x - r * 0.55, y - r * 0.55); ctx.lineTo(x + r * 0.55, y + r * 0.55);
+        ctx.moveTo(x + r * 0.55, y - r * 0.55); ctx.lineTo(x - r * 0.55, y + r * 0.55); ctx.stroke();
+      }
+    }
+  }
+  const fmt = (v) => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
+  function renderDiscrete() {
+    const K = disc.times.length, sel = +$('tsel').value;
+    $('fp-title').innerHTML = `Puntos fijos de <span style="text-transform:none">φ<sub>t</sub> · t = ${+disc.times[0].toFixed(4)}, ${disc.times[1] !== undefined ? +disc.times[1].toFixed(4) + ', …' : ''}</span>`;
+    const sum = $('summary');
+    sum.innerHTML = disc.done
+      ? `<span>${K} tiempos calculados. Relleno: índice +1. Hueco: índice −1.</span>`
+      : `<span>Calculando t = ${disc.times[Math.min(disc.k, K - 1)].toFixed(2)} (${disc.k + 1} de ${K})…</span>`;
+    const body = $('fp-body');
+    body.textContent = '';
+    let rows = 0;
+    disc.results.forEach((res, k) => {
+      if (sel && sel !== k + 1) return;
+      const tot = res.points.reduce((s, p) => s + p.index, 0);
+      const head = document.createElement('tr');
+      head.innerHTML = `<td colspan="4" style="padding-top:8px"><span class="pill"><i style="background:${tColor(k, K)}"></i><b>t = ${+res.t.toFixed(4)}</b></span>` +
+        `<span style="color:var(--muted)"> · ${res.points.length} puntos · Σ índices ${tot}${tot === 1 ? ' ✓' : ''}</span></td>`;
+      body.appendChild(head);
+      for (const p of res.points) {
+        if (++rows > 600) break;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style="color:var(--muted)">${KIND[p.kind].label}</td>` +
+          `<td class="num">${fmt(p.x)}</td><td class="num">${fmt(p.y)}</td>` +
+          `<td class="num">${p.index > 0 ? '+' + p.index : '−' + Math.abs(p.index)}</td>`;
+        body.appendChild(tr);
+      }
+    });
+    drawMarks();
+    $('ro-t').textContent = tSim.toFixed(2);
+    $('ro-n').textContent = nIter;
+  }
+  function render() {
+    if (disc) { renderDiscrete(); return; }
+    $('fp-title').innerHTML = `Puntos fijos de <span style="text-transform:none">φ<sub>T</sub></span> · T = ${tSim.toFixed(2)}`;
+    const sum = $('summary');
+    if (info.identity) {
+      sum.innerHTML = '<span>φ<sub>0</sub> es la identidad: todo punto es fijo.</span>';
+    } else {
+      const total = points.reduce((s, p) => s + p.index, 0);
+      const regionPct = info.near * 100;
+      const regionTxt = regionPct >= 0.05 ? `${regionPct.toFixed(regionPct < 10 ? 1 : 0)} %` : '0 %';
+      sum.innerHTML =
+        `<span>Puntos fijos aislados: <b>${points.length}</b></span>` +
+        `<span>Σ índices: <b>${total}</b>${total === 1 ? ' <span class="ok">✓ Lefschetz</span>' : ' (Lefschetz da 1)'}</span>` +
+        `<span>Disco casi fijo (|φ<sub>T</sub>(p) − p| &lt; ε): <b>${regionTxt}</b></span>` +
+        (info.truncated ? '<span>Demasiadas celdas con índice: lista recortada.</span>' : '');
+    }
+    const body = $('fp-body');
+    body.textContent = '';
+    const shown = points.slice(0, 300);
+    for (const p of shown) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        `<td><span class="pill"><i style="background:var(${KIND[p.kind].color})"></i>${KIND[p.kind].label}</span></td>` +
+        `<td class="num">${fmt(p.x)}</td><td class="num">${fmt(p.y)}</td>` +
+        `<td class="num">${p.index > 0 ? '+' + p.index : '−' + Math.abs(p.index)}</td>`;
+      body.appendChild(tr);
+    }
+    if (points.length > shown.length) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="4" style="color:var(--muted)">… y ${points.length - shown.length} más</td>`;
+      body.appendChild(tr);
+    }
+    drawMarks();
+    $('ro-t').textContent = tSim.toFixed(2);
+    $('ro-n').textContent = nIter;
+  }
+
+  // ---------- field application ----------
+  function applyField() {
+    let ax, ay;
+    try { ax = parse($('vx').value); ay = parse($('vy').value); }
+    catch (e) { showErr(e.message); return; }
+    try { progStep = compileProgram(stepFS(toGLSL(ax), toGLSL(ay))); }
+    catch (e) { showErr('No pude compilar el campo para la GPU: ' + e.message.split('\n')[0]); return; }
+    showErr('');
+    clearDiscrete();
+    FX = toJS(ax); FY = toJS(ay);
+    resetState();
+    drawStatic();
+    analyze(); display();
+  }
+
+  function randomComponent() {
+    const num = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const signed = (v, first) => (v < 0 ? (first ? '-' : ' - ') : (first ? '' : ' + ')) + num(Math.abs(v));
+    const terms = [];
+    for (let k = 0; k < 3; k++) {
+      const amp = (0.4 + 0.6 * Math.random()) * (Math.random() < 0.5 ? -1 : 1);
+      const a = (Math.random() * 2 - 1) * 3, b = (Math.random() * 2 - 1) * 3, ph = Math.random() * 2 * Math.PI;
+      const fn = Math.random() < 0.5 ? 'sin' : 'cos';
+      terms.push(`${signed(amp, k === 0)}*${fn}(${num(a)}*x${signed(b, false)}*y + ${num(ph)})`);
+    }
+    return terms.join('');
+  }
+
+  // ---------- UI ----------
+  const presetSel = $('preset');
+  const own = document.createElement('option'); own.value = ''; own.textContent = 'Campo propio'; own.hidden = true; presetSel.appendChild(own);
+  PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; presetSel.appendChild(o); });
+  presetSel.addEventListener('change', () => {
+    if (presetSel.value === '') return;
+    const p = PRESETS[+presetSel.value];
+    $('vx').value = p.vx; $('vy').value = p.vy; applyField();
+  });
+  $('apply').addEventListener('click', applyField);
+  for (const id of ['vx', 'vy']) {
+    $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') applyField(); });
+    $(id).addEventListener('input', () => { presetSel.value = ''; });
+  }
+  $('random').addEventListener('click', () => { presetSel.value = ''; $('vx').value = randomComponent(); $('vy').value = randomComponent(); applyField(); });
+
+  const runBtn = $('run');
+  const setRunning = (v) => { running = v; runBtn.textContent = v ? 'Pausar' : 'Correr'; };
+  runBtn.addEventListener('click', () => { clearDiscrete(); setRunning(!running); });
+  $('step').addEventListener('click', () => { clearDiscrete(); pending += 100; });
+  $('reset').addEventListener('click', () => { clearDiscrete(); setRunning(false); resetState(); analyze(); display(); });
+  $('go').addEventListener('click', () => {
+    const target = Math.max(0, +$('goto').value || 0);
+    clearDiscrete(); setRunning(false);
+    if (target < tSim - 1e-9) resetState();
+    pending = Math.max(0, Math.round((target - tSim) / h));
+    if (!pending) { analyze(); display(); }
+  });
+  $('res').addEventListener('change', () => { clearDiscrete(); N = +$('res').value; buildGrid(); resetState(); analyze(); display(); });
+  const sync = () => {
+    h = +$('h').value; spf = +$('spf').value; eps = Math.pow(10, +$('eps').value);
+    $('h-val').textContent = h.toFixed(3); $('spf-val').textContent = spf; $('eps-val').textContent = eps.toExponential(0);
+  };
+  for (const id of ['h', 'spf']) $(id).addEventListener('input', sync);
+  $('eps').addEventListener('input', () => { sync(); analyze(); });
+  $('show-heat').addEventListener('change', () => { $('legend').hidden = !$('show-heat').checked; display(); });
+  $('show-arrows').addEventListener('change', drawStatic);
+  $('discrete').addEventListener('click', startDiscrete);
+  $('tsel').addEventListener('input', () => {
+    const v = +$('tsel').value;
+    $('tsel-val').textContent = v ? `t = ${+disc.times[v - 1].toFixed(4)}` : 'todos los t';
+    render();
+  });
+
+  // ---------- loop ----------
+  let frame = 0, dirty = false;
+  function loop() {
+    let n = 0;
+    if (pending > 0) { n = Math.min(pending, 400); pending -= n; }
+    else if (running) n = spf;
+    if (n) { gpuSteps(n); dirty = true; }
+    frame++;
+    if (disc && !disc.done) {
+      if (n && pending === 0) { discreteSegmentDone(); dirty = false; }
+      display(); requestAnimationFrame(loop); return;
+    }
+    const settle = n && pending === 0 && !running;
+    if (dirty && (settle || frame % 15 === 0 || (!running && pending === 0))) { analyze(); dirty = false; }
+    display();
+    $('ro-t').textContent = tSim.toFixed(2);
+    $('ro-n').textContent = nIter;
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- boot ----------
+  sync();
+  buildGrid();
+  presetSel.value = '0';
+  $('vx').value = PRESETS[0].vx; $('vy').value = PRESETS[0].vy;
+  new ResizeObserver(resize).observe(stage);
+  applyField();
+  startDiscrete();            // open with t = 1, …, 8 already computed
+  requestAnimationFrame(loop);
+})();
+</script>

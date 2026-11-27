@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Variedades planas en VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; font-family: system-ui, sans-serif; }
+    #hud { position: fixed; top: 12px; left: 12px; color: #e8eaf0; background: rgba(0,0,0,.55);
+           padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.5; max-width: 360px; }
+    #hud b { color: #ffd479; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div>Espacio: <b id="space-name"></b></div>
+    <div>Escena: <b id="content-name"></b></div>
+    <div id="persist" style="color:#ffd479"></div>
+    <div><a href="thurston.html" style="color:#9fd3ff">Las ocho geometrías de Thurston →</a></div>
+    <div id="space-desc"></div>
+    <div style="opacity:.75;margin-top:6px">
+      PC: clic para mirar · WASD + Espacio/Shift para moverte · 1/2/3 cambia espacio · C escena · P paredes · mantén clic: ver la recta, suelta: disparar · T estelas permanentes<br/>
+      VR: stick izq. moverse · stick der. girar / subir-bajar · A o X cambia espacio · pulsar un stick: escena · B o Y paredes · mantén gatillo: ver la recta, suelta: disparar · agarre: estelas permanentes
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

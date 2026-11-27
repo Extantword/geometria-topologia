@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triqui en el toro, la botella de Klein y el plano proyectivo</title>
+<style>
+/* las fuentes Latin Modern van incrustadas al final del archivo */
+
+:root{
+  --bg:#ffffff;
+  --ink:#1b1b1b;
+  --grey:#7a7a7a;
+  --grey-d:#b4b4b4;
+  --line:#e4e4e4;
+  --blue:#2f6fd0; --blue-l:#e6eefb;
+  --magenta:#e01fbf; --magenta-l:#fbe5f7;
+  --gold:#c27a12;
+  --orange:#e2701b;
+  --red:#d33f33;
+  --green:#3d9a3a;
+  --fg:var(--ink);
+  --sans:'Roboto','Helvetica Neue',Arial,sans-serif;
+  --serif:'LM Roman','Latin Modern Roman','Computer Modern',Georgia,serif;
+  --mono:'LM Mono','Latin Modern Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--serif);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- escenario ---------- */
+#viewport{
+  position:fixed; left:0; right:0; top:0; bottom:58px;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+#stage{
+  width:1600px; height:900px; position:relative; z-index:1;
+  transform-origin:center center;
+  flex:none;
+}
+.slide{
+  position:absolute; inset:0;
+  padding:76px 180px;
+  display:flex; flex-direction:column;
+  opacity:0; visibility:hidden;
+  transition:opacity .34s ease, visibility .34s;
+}
+.slide.active{opacity:1; visibility:visible}
+.slide.center{align-items:center; justify-content:center; text-align:center}
+.slide.mid{justify-content:center}
+.slide.libre{padding:0}
+/* entra sin fundido: lo que sigue de la lámina anterior (la foto) no parpadea */
+.slide.sin-fundido.active{transition:none}
+
+/* ---------- tipografía ---------- */
+h1,h2,h3,p{margin:0}
+.t-hero{font-size:112px; line-height:1.06; letter-spacing:-.012em}
+.t-section{font-size:82px; line-height:1.1; letter-spacing:-.01em}
+.t-title{font-size:60px; line-height:1.12; letter-spacing:-.008em; margin-bottom:22px}
+.t-lead{font-size:42px; line-height:1.42}
+.t-tiny{font-size:19px; line-height:1.6; color:var(--grey)}
+.dim{color:var(--grey)}
+.c-gold{color:var(--gold); --fg:var(--gold)}
+.c-red{color:var(--red); --fg:var(--red)}
+.c-blue{color:var(--blue); --fg:var(--blue)}
+.c-magenta{color:var(--magenta); --fg:var(--magenta)}
+.c-orange{color:var(--orange); --fg:var(--orange)}
+
+.slidetag{
+  position:absolute; left:180px; top:42px;
+  font-size:18px; letter-spacing:.16em; text-transform:uppercase; color:var(--grey-d);
+}
+
+/* ---------- unidades de animación ---------- */
+.el{--st:38ms}
+.w{display:inline-block; white-space:pre}
+.u{display:inline-block; position:relative; opacity:0; will-change:opacity,top,filter}
+.m-fade .u{display:inline}
+
+.el:not(.on):not(.leaving){opacity:0}
+.el.on{opacity:1}
+
+.el:not(.on) .u{opacity:0}
+.el.on.m-fade .u{animation:uFade .58s cubic-bezier(.22,.68,.3,1) both; animation-delay:calc(var(--i)*var(--st))}
+@keyframes uFade{
+  from{opacity:0; top:.34em; filter:blur(5px)}
+  to  {opacity:1; top:0; filter:blur(0)}
+}
+
+.m-write .u{color:transparent; -webkit-text-stroke:.02em var(--fg); text-stroke:.02em var(--fg)}
+.el.on.m-write .u{animation:uWrite .8s cubic-bezier(.3,.72,.28,1) both; animation-delay:calc(var(--i)*var(--st))}
+@keyframes uWrite{
+  0%  {opacity:0; color:transparent; -webkit-text-stroke-color:var(--fg); top:.09em; transform:scale(.9); filter:blur(4px)}
+  42% {opacity:1; color:transparent; -webkit-text-stroke-color:var(--fg); top:0; transform:none; filter:blur(0)}
+  100%{opacity:1; color:var(--fg); -webkit-text-stroke-color:transparent; top:0; transform:none; filter:blur(0)}
+}
+
+.el.leaving .u{animation:uOut .3s ease-in both; animation-delay:calc(var(--i)*6ms)}
+.el.leaving.m-write .u{animation-name:uOutW}
+@keyframes uOut{
+  from{opacity:1; top:0; filter:blur(0)}
+  to  {opacity:0; top:-.16em; filter:blur(5px)}
+}
+@keyframes uOutW{
+  from{opacity:1; color:var(--fg); -webkit-text-stroke-color:transparent; top:0; filter:blur(0)}
+  to  {opacity:0; color:var(--fg); -webkit-text-stroke-color:transparent; top:-.16em; filter:blur(5px)}
+}
+
+.el.on.instant .u{animation:none!important; opacity:1; top:0; transform:none; filter:none}
+.el.on.instant.m-write .u{color:var(--fg); -webkit-text-stroke-color:transparent}
+
+/* lo que no es texto: m-pop aparece con un fundido; .trazo (un path con pathLength="1") se dibuja */
+.el.m-pop{transition:opacity .6s ease, transform .6s cubic-bezier(.22,.68,.3,1), filter .6s ease}
+.el.m-pop:not(.on){transform:scale(.97); filter:blur(6px)}
+.el.m-pop.leaving{opacity:0; transition-duration:.3s}
+.el .trazo{stroke-dasharray:1 1; stroke-dashoffset:1; transition:stroke-dashoffset .9s cubic-bezier(.4,.1,.25,1)}
+.el.on .trazo{stroke-dashoffset:0}
+.el.instant, .el.instant .trazo{transition:none!important}
+.st{display:none}
+
+/* ---------- portada ---------- */
+.c-ambar{color:#e8a800; --fg:#e8a800}
+.qr{display:block; width:520px; height:520px}
+.logo{font-family:Impact,'Anton','Haettenschweiler','Arial Narrow Bold',sans-serif; font-size:150px; line-height:1; letter-spacing:.01em}
+
+/* ---------- piezas comunes ---------- */
+.foto{position:absolute; width:180px; height:150px; object-fit:cover; border:5px solid #fff;
+  box-shadow:0 3px 14px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06)}
+/* --d: un retraso propio al aparecer (para que varias piezas del mismo paso entren una tras otra) */
+.el.m-pop.on{transition-delay:var(--d, 0s)}
+.flecha{position:absolute; overflow:visible}
+.flecha .trazo{fill:none; stroke:var(--ink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round}
+.lista-p{display:grid; gap:40px; margin-top:30px; max-width:1240px}
+.lista-p p{font-size:40px; line-height:1.35; padding-left:1.1em; text-indent:-1.1em}
+.lista-p .dim-n{color:var(--grey); font-size:.8em}
+
+/* ---------- pantalla de carga ---------- */
+#carga{position:fixed; inset:0; z-index:50; background:var(--bg); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:26px; cursor:pointer; transition:opacity .6s ease}
+#carga.lista{opacity:0; pointer-events:none}
+#carga[hidden]{display:none}
+#carga .logo{font-size:96px}
+#carga-barra{width:min(520px, 70vw); height:4px; background:#e6e6e6; border-radius:3px; overflow:hidden}
+#carga-barra i{display:block; height:100%; width:0; background:var(--blue); border-radius:3px; transition:width .25s ease}
+#carga-texto{font-size:20px; color:var(--grey)}
+
+canvas.escena{position:absolute; inset:0; width:1600px; height:900px; display:block}
+
+/* ---------- controles ---------- */
+#bar{
+  position:fixed; left:0; right:0; bottom:0; height:58px;
+  display:flex; align-items:center; gap:18px;
+  padding:0 24px;
+  background:linear-gradient(to top, rgba(255,255,255,.97), rgba(255,255,255,.8));
+  border-top:1px solid var(--line);
+  font-family:var(--serif);
+  z-index:10;
+}
+.btn{
+  appearance:none; background:transparent; border:1px solid #d4d4d4; color:var(--ink);
+  width:36px; height:36px; border-radius:50%; cursor:pointer;
+  font-size:17px; line-height:1; display:flex; align-items:center; justify-content:center;
+  transition:border-color .18s, background .18s, color .18s; flex:none;
+  font-family:var(--serif);
+}
+.btn:hover{border-color:var(--blue); color:var(--blue)}
+.btn:active{background:var(--blue-l)}
+
+#track{position:relative; flex:1 1 auto; height:36px; display:flex; align-items:center}
+#ticks{position:absolute; left:0; right:0; top:50%; height:14px; transform:translateY(-50%); pointer-events:none}
+#ticks i{position:absolute; top:0; width:1px; height:14px; background:#cfcfcf}
+#slider{
+  -webkit-appearance:none; appearance:none; width:100%; background:transparent; margin:0; cursor:pointer; position:relative; z-index:2;
+}
+#slider::-webkit-slider-runnable-track{height:4px; background:#e6e6e6; border-radius:3px}
+#slider::-moz-range-track{height:4px; background:#e6e6e6; border-radius:3px}
+#slider::-moz-range-progress{height:4px; background:var(--blue); border-radius:3px}
+#slider::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none;
+  width:16px; height:16px; border-radius:50%; background:var(--blue); margin-top:-6px;
+  box-shadow:0 0 0 0 rgba(47,111,208,.28); transition:box-shadow .18s;
+}
+#slider:hover::-webkit-slider-thumb,#slider:active::-webkit-slider-thumb{box-shadow:0 0 0 10px rgba(47,111,208,.16)}
+#slider::-moz-range-thumb{width:16px; height:16px; border:none; border-radius:50%; background:var(--blue)}
+#fill{position:absolute; left:0; top:50%; height:4px; background:var(--blue); border-radius:3px; transform:translateY(-50%); pointer-events:none; z-index:1}
+
+#meta{display:flex; align-items:baseline; gap:18px; flex:none; min-width:280px; justify-content:flex-end}
+#count{font-family:var(--mono); font-size:16px; color:var(--grey)}
+#label{font-size:17px; color:var(--grey); max-width:0; white-space:nowrap; overflow:hidden}
+@media (min-width:900px){#label{max-width:320px; text-overflow:ellipsis}}
+
+/* ---------- en el celular: flechas a los lados y una barra más compacta ---------- */
+.lado{display:none; position:fixed; top:50%; transform:translateY(-50%); z-index:9; width:44px; height:44px; border-radius:50%;
+  border:1px solid #d4d4d4; background:rgba(255,255,255,.85); color:var(--ink); font-size:20px; line-height:1;
+  align-items:center; justify-content:center; font-family:var(--serif); padding:0; -webkit-tap-highlight-color:transparent}
+.lado:active{background:var(--blue-l)}
+#lado-izq{left:8px} #lado-der{right:8px}
+@media (pointer:coarse), (max-width:820px){
+  .lado{display:flex}
+  #bar{gap:10px; padding:0 10px}
+  #meta{min-width:0}
+  #label{display:none}
+  #full{display:none}
+}
+body.fs #viewport{bottom:0}
+body.fs #bar{transform:translateY(100%); transition:transform .28s ease}
+body.fs.bar-show #bar{transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  .el.on .u,.el.leaving .u{animation-duration:.3s!important; animation-delay:0s!important}
+  .slide{transition-duration:.2s!important}
+}
+
+/* ---------- fórmulas (MathML con Latin Modern Math, incrustada en math.css) ---------- */
+math{font-family:'LM Math', 'Latin Modern Math', 'STIX Two Math', serif}
+.m-f{color:var(--blue)} .m-p{color:var(--magenta)} .m-a{color:var(--orange)}
+
+/* una fórmula que cambia por pasos: cada .var[data-v] se ve desde el paso data-v hasta que llega la siguiente */
+.ciclo{position:relative; width:1440px; height:300px}
+.ciclo .var{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  opacity:0; transform:translateY(.4em); filter:blur(6px); font-size:84px;
+  transition:opacity .45s ease, transform .55s cubic-bezier(.22,.68,.3,1), filter .45s ease}
+.ciclo .var.vis{opacity:1; transform:none; filter:none; transition-delay:.12s}
+.ciclo .var.fue{transform:translateY(-.4em)}
+.ciclo math[display=block]{margin:0}
+.var-nombre{font-size:30px; color:var(--grey); margin-top:18px; height:0; overflow:visible; white-space:nowrap}
+.fila-ec{display:flex; align-items:baseline; gap:.28em}
+/* fórmula por piezas (.ecu-pasos): cada .alt se ve en los pasos de data-pasos; cada .slot anima su ancho al de la pieza visible */
+.ecu-pasos{font-size:84px; text-align:center; pointer-events:none}
+.ecu-pasos .fila{display:flex; justify-content:center; align-items:baseline}
+.ecu-pasos .slot{display:inline-grid; white-space:nowrap; transition:width .55s cubic-bezier(.22,.68,.3,1)}
+.ecu-pasos .slot > .alt{grid-area:1/1; justify-self:start; display:inline-block}
+.ecu-pasos .alt{opacity:0; filter:blur(6px); transition:opacity .45s ease, filter .45s ease}
+.ecu-pasos .alt.vis{opacity:1; filter:none; transition-delay:.12s}
+.ecu-pasos .nota{font-size:30px; color:var(--grey); margin:18px 0 0}
+
+/* ---------- triqui ---------- */
+.tq-titulo{position:absolute; left:110px; top:52px; font-size:52px}
+.tq-tablero{position:absolute; left:90px; top:160px; width:610px; height:610px; overflow:hidden}
+.tq-tablero{cursor:grab}
+.tq-3d{position:absolute; left:760px; top:110px; width:820px; height:700px; display:block; cursor:grab}
+.tq-3d:active{cursor:grabbing}
+.tq-estado{position:absolute; left:90px; top:792px; width:620px; text-align:center; font-size:32px}
+.tq-estado .x{color:var(--blue)} .tq-estado .o{color:var(--magenta)}
+.tq-regla{position:absolute; left:760px; top:808px; width:820px; text-align:center; font-size:22px; color:var(--grey)}
+.tq-zoom{position:absolute; left:612px; top:112px; display:flex; gap:6px; z-index:2}
+.tq-zoom button{width:40px; height:40px; border-radius:50%; border:1.5px solid #cfcfcf; background:rgba(255,255,255,.92); font:24px var(--serif); cursor:pointer; padding:0}
+.tq-zoom button:hover{border-color:var(--blue); color:var(--blue)}
+.tq-otra{position:absolute; right:110px; top:62px; font:26px var(--serif); color:var(--ink); background:#fff;
+  border:1.5px solid #cfcfcf; border-radius:10px; padding:6px 18px; cursor:pointer}
+.tq-otra:hover{border-color:var(--blue); color:var(--blue)}
+</style>
+</head>
+<body tabindex="-1">
+
+<!-- mientras se cargan las fuentes; con un clic se puede seguir sin esperar -->
+<div id="carga" title="Clic para empezar sin esperar">
+  <p class="logo">ATARRA<span class="c-ambar">IA</span></p>
+  <div id="carga-barra"><i></i></div>
+  <p id="carga-texto">Cargando…</p>
+</div>
+
+<div id="viewport">
+<div id="stage">
+
+<!-- ════════════════════════ LÁMINAS ════════════════════════ -->
+
+<section class="slide center" data-label="Portada">
+  <h1 class="t-hero el m-write" data-b="0">Triqui</h1>
+  <p class="t-lead el m-fade dim" data-b="0" style="margin-top:40px">en el toro, en la botella de Klein y en el plano proyectivo</p>
+</section>
+
+<!-- Triqui en el toro: tablero de 5 × 5 a la izquierda (con un anillo de casillas fantasma: las del otro lado del pegado),
+     la superficie a la derecha; se juega con clic en el tablero o en la superficie -->
+<section class="slide libre tq" data-superficie="toro" data-label="Triqui en el toro">
+  <h2 class="tq-titulo">Triqui en el toro</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Las filas, columnas y diagonales siguen al otro lado del borde pegado.</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<!-- Triqui en la botella de Klein: tablero de 5 × 5 a la izquierda (con un anillo de casillas fantasma: las del otro lado del pegado),
+     la superficie a la derecha; se juega con clic en el tablero o en la superficie -->
+<section class="slide libre tq" data-superficie="klein" data-label="Triqui en la botella de Klein">
+  <h2 class="tq-titulo">Triqui en la botella de Klein</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Arriba y abajo se pegan al revés: lo que sale por arriba entra por abajo reflejado. (En ℝ³ la botella se corta a sí misma.)</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<!-- el plano proyectivo: los dos pares de lados pegados al revés; la superficie es la de Boy -->
+<section class="slide libre tq" data-superficie="proyectivo" data-label="Triqui en el plano proyectivo">
+  <h2 class="tq-titulo">Triqui en el plano proyectivo</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Los dos pares de lados se pegan al revés. (En ℝ³ el plano proyectivo se corta a sí mismo: es la superficie de Boy.)</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+</div>
+</div>
+
+<button class="lado" id="lado-izq" aria-label="Anterior">←</button>
+<button class="lado" id="lado-der" aria-label="Siguiente">→</button>
+
+<div id="bar">
+  <button class="btn" id="prev" title="Anterior (←)">←</button>
+  <button class="btn" id="next" title="Siguiente (→ o espacio)">→</button>
+  <div id="track">
+    <div id="ticks"></div>
+    <div id="fill"></div>
+    <input type="range" id="slider" min="0" max="1" step="1" value="0" aria-label="Línea de tiempo de la presentación">
+  </div>
+  <div id="meta">
+    <span id="label"></span>
+    <span id="count">1 / 1</span>
+  </div>
+  <button class="btn" id="full" title="Pantalla completa (F)">⛶</button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var stage = document.getElementById('stage');
+  var viewport = document.getElementById('viewport');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var slider = document.getElementById('slider');
+  var fill = document.getElementById('fill');
+  var ticks = document.getElementById('ticks');
+  var countEl = document.getElementById('count');
+  var labelEl = document.getElementById('label');
+
+  /* ---------- partir el texto en unidades animables ---------- */
+  function splitUnits(root, perChar){
+    var i = 0;
+    (function walk(node){
+      var kids = Array.prototype.slice.call(node.childNodes);
+      for (var k = 0; k < kids.length; k++){
+        var n = kids[k];
+        if (n.nodeType === 3){
+          var text = n.nodeValue;
+          if (!text) continue;
+          if (!text.replace(/\s/g,'').length) continue;
+          var frag = document.createDocumentFragment();
+          var parts = text.split(/(\s+)/);
+          for (var p = 0; p < parts.length; p++){
+            var part = parts[p];
+            if (part === '') continue;
+            if (/^\s+$/.test(part)){ frag.appendChild(document.createTextNode(part)); continue; }
+            if (perChar){
+              var w = document.createElement('span');
+              w.className = 'w';
+              var chars = Array.from(part);
+              for (var c = 0; c < chars.length; c++){
+                var s = document.createElement('span');
+                s.className = 'u';
+                s.style.setProperty('--i', i++);
+                s.textContent = chars[c];
+                w.appendChild(s);
+              }
+              frag.appendChild(w);
+            } else {
+              var sw = document.createElement('span');
+              sw.className = 'u';
+              sw.style.setProperty('--i', i++);
+              sw.textContent = part;
+              frag.appendChild(sw);
+            }
+          }
+          node.replaceChild(frag, n);
+        } else if (n.nodeType === 1 && !n.classList.contains('u') && n.tagName !== 'BR' && !(n instanceof SVGElement) && n.namespaceURI !== 'http://www.w3.org/1998/Math/MathML'){
+          walk(n);
+        }
+      }
+    })(root);
+    return i;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.el.m-write, .el.m-fade'), function(el){
+    var perChar = el.classList.contains('m-write');
+    var total = splitUnits(el, perChar);
+    if (!total) return;
+    var base = perChar ? 46 : 40;
+    var budget = perChar ? 1500 : 1250;
+    var st = total > 1 ? Math.max(4, Math.min(base, budget / total)) : base;
+    el.style.setProperty('--st', st.toFixed(1) + 'ms');
+  });
+
+  /* ---------- la línea de tiempo de pasos ---------- */
+  var beats = [];
+  slides.forEach(function(sl, si){
+    var map = {};
+    Array.prototype.forEach.call(sl.querySelectorAll('[data-b]'), function(el){
+      var b = parseInt(el.dataset.b, 10);
+      (map[b] = map[b] || []).push(el);
+    });
+    Object.keys(map).map(Number).sort(function(a,b){return a-b;}).forEach(function(k){
+      beats.push({ slide: si, els: map[k] });
+    });
+  });
+
+  slider.max = String(Math.max(1, beats.length - 1));
+
+  (function(){
+    var html = '';
+    for (var i = 1; i < beats.length; i++){
+      if (beats[i].slide !== beats[i-1].slide){
+        html += '<i style="left:' + (i / (beats.length - 1) * 100).toFixed(3) + '%"></i>';
+      }
+    }
+    ticks.innerHTML = html;
+  })();
+
+  /* ---------- estado de cada elemento ---------- */
+  var timers = new WeakMap();
+  function clearTimer(el){
+    var t = timers.get(el);
+    if (t){ clearTimeout(t); timers.delete(el); }
+  }
+  function setEl(el, on, animate){
+    var isOn = el.classList.contains('on');
+    if (on){
+      if (isOn) return;
+      clearTimer(el);
+      el.classList.remove('leaving');
+      el.classList.toggle('instant', !animate);
+      el.classList.add('on');
+      return;
+    }
+    if (!isOn){
+      if (!animate) el.classList.remove('leaving');
+      return;
+    }
+    clearTimer(el);
+    el.classList.remove('on', 'instant');
+    if (animate){
+      el.classList.add('leaving');
+      timers.set(el, setTimeout(function(){ el.classList.remove('leaving'); timers.delete(el); }, 340));
+    } else {
+      el.classList.remove('leaving');
+    }
+  }
+
+  var idx = 0, started = false;
+
+  function setIndex(n, animate){
+    if (n < 0) n = 0;
+    if (n > beats.length - 1) n = beats.length - 1;
+    var prev = idx;
+    idx = n;
+    var si = beats[n].slide;
+    var slideChanged = beats[prev].slide !== si || !started;
+    var anim = animate !== false && Math.abs(n - prev) <= 2 && started;
+    started = true;
+
+    slides.forEach(function(sl, i){ sl.classList.toggle('active', i === si); });
+
+    var deferred = [];
+    beats.forEach(function(bt, i){
+      var on = bt.slide === si && i <= n;
+      var a = anim && bt.slide === si && (i === n || (i === prev && !slideChanged));
+      if (a && i === n && on && slideChanged){
+        /* lo marcado .sigue continúa de la lámina anterior: aparece ya, sin esperar */
+        var desdeAnterior = beats[prev].slide === si - 1;
+        bt.els.forEach(function(el){ setEl(el, desdeAnterior && el.classList.contains('sigue'), false); });
+        deferred.push(bt);
+        return;
+      }
+      bt.els.forEach(function(el){ setEl(el, on, a); });
+    });
+    if (deferred.length){
+      setTimeout(function(){
+        if (idx !== n) return;
+        deferred.forEach(function(bt){ bt.els.forEach(function(el){ setEl(el, true, true); }); });
+      }, 170);
+    }
+
+    slider.value = String(n);
+    var pct = beats.length > 1 ? n / (beats.length - 1) * 100 : 0;
+    fill.style.width = pct + '%';
+    countEl.textContent = (n + 1) + ' / ' + beats.length;
+    labelEl.textContent = slides[si].dataset.label || '';
+    try { history.replaceState(null, '', '#' + n); } catch (err) {}
+  }
+
+  /* ---------- controles ---------- */
+  slider.addEventListener('input', function(){ setIndex(parseInt(slider.value, 10), true); });
+  document.getElementById('prev').addEventListener('click', function(){ setIndex(idx - 1, true); });
+  document.getElementById('next').addEventListener('click', function(){ setIndex(idx + 1, true); });
+  document.getElementById('full').addEventListener('click', toggleFull);
+  document.getElementById('lado-izq').addEventListener('click', function(e){ e.stopPropagation(); setIndex(idx - 1, true); });
+  document.getElementById('lado-der').addEventListener('click', function(e){ e.stopPropagation(); setIndex(idx + 1, true); });
+  /* deslizar el dedo a los lados también cambia de paso (no sobre lo interactivo) */
+  var toque = null;
+  viewport.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1) { toque = null; return; }
+    var t = e.touches[0], el = e.target;
+    if (el.closest && el.closest('a, input, button, select, textarea, .interactivo, .pizarra')) { toque = null; return; }
+    toque = [t.clientX, t.clientY];
+  }, {passive: true});
+  viewport.addEventListener('touchend', function(e){
+    if (!toque) return;
+    var t = e.changedTouches[0], dx = t.clientX - toque[0], dy = t.clientY - toque[1];
+    toque = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)){ e.preventDefault(); setIndex(idx + (dx < 0 ? 1 : -1), true); }
+  });
+
+  function toggleFull(){
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  }
+
+  var barTimer = null;
+  document.addEventListener('fullscreenchange', function(){
+    document.body.classList.toggle('fs', !!document.fullscreenElement);
+    document.body.classList.remove('bar-show');
+    fit();
+  });
+  document.addEventListener('mousemove', function(e){
+    if (!document.body.classList.contains('fs')) return;
+    var cerca = e.clientY > window.innerHeight - 30;   /* la barra aparece solo con el mouse muy abajo */
+    document.body.classList.toggle('bar-show', cerca);
+    if (cerca){
+      clearTimeout(barTimer);
+      barTimer = setTimeout(function(){ document.body.classList.remove('bar-show'); }, 2600);
+    }
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.target === slider && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+    switch (e.key){
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': case 'Enter':
+        e.preventDefault(); setIndex(idx + 1, true); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+        e.preventDefault(); setIndex(idx - 1, true); break;
+      case 'Home': e.preventDefault(); setIndex(0, false); break;
+      case 'End': e.preventDefault(); setIndex(beats.length - 1, false); break;
+      case 'f': case 'F': e.preventDefault(); toggleFull(); break;
+    }
+  });
+
+  viewport.addEventListener('click', function(e){
+    if (e.defaultPrevented) return;
+    var ruta = e.composedPath ? e.composedPath() : [e.target];
+    if (ruta.some(function(n){ return n.matches && n.matches('a, input, button, select, textarea, .interactivo, [contenteditable]'); })) return;
+    if (e.clientX > window.innerWidth * 0.5) setIndex(idx + 1, true);
+    else setIndex(idx - 1, true);
+  });
+
+  /* ---------- ajustar el escenario a la ventana ---------- */
+  function fit(){
+    var s = Math.min(viewport.clientWidth / 1600, viewport.clientHeight / 900);
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function fromHash(){
+    var h = parseInt((location.hash || '').replace('#', ''), 10);
+    return isNaN(h) ? 0 : h;
+  }
+  window.addEventListener('hashchange', function(){
+    var h = fromHash();
+    if (h !== idx) setIndex(h, false);
+  });
+
+  setIndex(fromHash(), false);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+
+<script>
+/* la imagen ya cargada (decode() puede fallar con imágenes que no se están mostrando; no dependemos de él) */
+function cargada(img){
+  return new Promise(function(listo){
+    if (img.complete && img.naturalWidth) listo();
+    else img.addEventListener('load', function(){ listo(); }, {once: true});
+  });
+}
+</script>
+
+<script>
+/* ── Fórmulas por piezas (.ecu-pasos): cada .alt se ve en los pasos de su data-pasos; cada .slot anima su ancho hasta el de la pieza
+   visible (0 si no hay), así solo aparece o se va lo que cambia y el resto se desliza ── */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.ecu-pasos'), function(ec){
+    var sl = ec.closest('.slide'), pasos = Array.prototype.slice.call(sl.querySelectorAll('[data-b]'));
+    var alts = Array.prototype.slice.call(ec.querySelectorAll('.alt[data-pasos]')), slots = Array.prototype.slice.call(ec.querySelectorAll('.slot'));
+    function actualizar(){
+      var b = -1;
+      pasos.forEach(function(el){ if (el.classList.contains('on')) b = Math.max(b, +el.dataset.b); });
+      alts.forEach(function(a){ a.classList.toggle('vis', a.dataset.pasos.split(' ').indexOf(String(b)) >= 0); });
+      /* de adentro hacia afuera: el ancho de una pieza se corrige con el ancho final (no el animado) de los slots que contiene */
+      slots.slice().reverse().forEach(function(s){
+        var w = 0;
+        Array.prototype.forEach.call(s.children, function(a){
+          if (!a.classList.contains('vis')) return;
+          var aw = a.offsetWidth;
+          Array.prototype.forEach.call(a.querySelectorAll('.slot'), function(d){ if (d._w !== undefined) aw += d._w - d.offsetWidth; });
+          w = Math.max(w, aw);
+        });
+        s._w = w; s.style.width = w + 'px';
+      });
+    }
+    var mo = new MutationObserver(actualizar);
+    pasos.forEach(function(el){ mo.observe(el, {attributes: true, attributeFilter: ['class']}); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(actualizar);
+    actualizar();
+  });
+})();
+
+/* ── Fórmulas que cambian por pasos (.ciclo): se ve la .var con el mayor data-v que no pase del paso actual ── */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.ciclo'), function(ciclo){
+    var sl = ciclo.closest('.slide');
+    var pasos = Array.prototype.slice.call(sl.querySelectorAll('[data-b]'));
+    var vars = Array.prototype.slice.call(ciclo.querySelectorAll('.var[data-v]'));
+    function actualizar(){
+      var b = -1;
+      pasos.forEach(function(el){ if (el.classList.contains('on')) b = Math.max(b, +el.dataset.b); });
+      var ver = null;
+      vars.forEach(function(v){ if (+v.dataset.v <= b) ver = v; });
+      vars.forEach(function(v){
+        var antes = v.classList.contains('vis');
+        v.classList.toggle('vis', v === ver);
+        /* la que se va sale hacia arriba si se avanza, hacia abajo si se retrocede */
+        if (antes && v !== ver) v.classList.toggle('fue', !ver || +ver.dataset.v > +v.dataset.v);
+        if (v === ver) v.classList.remove('fue');
+      });
+    }
+    var mo = new MutationObserver(actualizar);
+    pasos.forEach(function(el){ mo.observe(el, {attributes: true, attributeFilter: ['class']}); });
+    actualizar();
+  });
+})();
+</script>
+
+<script>
+{{JS:triqui}}
+</script>
+
+<script>
+/* ── La pantalla de carga: las imágenes de las láminas y las fuentes ── */
+(function(){
+  var capa = document.getElementById('carga'), barra = capa.querySelector('#carga-barra i'), texto = document.getElementById('carga-texto');
+  var imgs = Array.prototype.slice.call(document.querySelectorAll('#stage img'));
+  var marcos = Array.prototype.slice.call(document.querySelectorAll('iframe.incrustado'));
+  /* si la página llegó por el cargador de la web, la descarga ya llenó la primera parte de la barra */
+  var base = window.CARGA_BASE || 0;
+  var hechas = 0, fuentes = false, listo = false, total = imgs.length + 3 * marcos.length;
+  function pintar(){
+    var p = total ? Math.min(1, hechas / total) : 1;
+    p = base + (1 - base) * p;
+    barra.style.width = (100 * p).toFixed(1) + '%';
+    texto.textContent = 'Cargando… ' + Math.floor(100 * p) + ' %';
+    if (hechas >= total && fuentes) terminar();
+  }
+  function terminar(){
+    if (listo) return;
+    listo = true;
+    barra.style.width = '100%';
+    texto.textContent = 'Listo';
+    setTimeout(function(){ capa.classList.add('lista'); }, 250);
+    setTimeout(function(){ capa.hidden = true; }, 900);
+  }
+  imgs.forEach(function(img){
+    var p = img.decode ? img.decode() : Promise.resolve();
+    p.catch(function(){}).then(function(){ hechas++; pintar(); });
+  });
+  /* cada página incrustada pesa como tres imágenes; si tarda más de 20 s, se sigue sin ella */
+  marcos.forEach(function(fr){
+    var ya = false;
+    function una(){ if (ya) return; ya = true; hechas += 3; pintar(); }
+    if (fr.dataset.cargado) una(); else { fr.addEventListener('cargado', una); setTimeout(una, 20000); }
+  });
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ fuentes = true; pintar(); });
+  capa.addEventListener('click', terminar);
+  setTimeout(terminar, 30000);
+  pintar();
+})();
+</script>
+
+<style>
+{{FUENTES}}
+</style>
+</body>
+</html>

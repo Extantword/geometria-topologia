@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #04050b; font-family: system-ui, sans-serif; }
+#hud { position: fixed; top: 12px; left: 12px; color: #e8eaf0; background: rgba(0,0,0,.55);
+       padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.5; max-width: 400px; display: grid; gap: 6px; }
+#hud b { color: #9fd3ff; }
+#hud .dim { opacity: .75; }
+#hud a { color: #ffd479; }
+#crosshair { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+             border: 1.5px solid rgba(255,255,255,.8); pointer-events: none; }

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+__pycache__/
+*.pem
+.cert/
+# Proyectos de terceros clonados (no son nuestro código)
+referencias/3-dimensional-space/
+referencias/non-euclidean_VR/
+referencias/escenas-estado.json

@@ -1,0 +1,1566 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una hormiga en el toro</title>
+<style>
+/* las fuentes Latin Modern van incrustadas al final del archivo */
+
+:root{
+  --bg:#ffffff;
+  --ink:#1b1b1b;
+  --grey:#7a7a7a;
+  --grey-d:#b4b4b4;
+  --line:#e4e4e4;
+  --blue:#2f6fd0; --blue-l:#e6eefb;
+  --magenta:#e01fbf; --magenta-l:#fbe5f7;
+  --gold:#c27a12;
+  --orange:#e2701b;
+  --red:#d33f33;
+  --green:#3d9a3a;
+  --fg:var(--ink);
+  --sans:'Roboto','Helvetica Neue',Arial,sans-serif;
+  --serif:'LM Roman','Latin Modern Roman','Computer Modern',Georgia,serif;
+  --mono:'LM Mono','Latin Modern Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--serif);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- escenario ---------- */
+#viewport{
+  position:fixed; left:0; right:0; top:0; bottom:58px;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+#stage{
+  width:1600px; height:900px; position:relative; z-index:1;
+  transform-origin:center center;
+  flex:none;
+}
+.slide{
+  position:absolute; inset:0;
+  padding:76px 180px;
+  display:flex; flex-direction:column;
+  opacity:0; visibility:hidden;
+  transition:opacity .34s ease, visibility .34s;
+}
+.slide.active{opacity:1; visibility:visible}
+.slide.center{align-items:center; justify-content:center; text-align:center}
+.slide.mid{justify-content:center}
+.slide.libre{padding:0}
+/* entra sin fundido: lo que sigue de la lámina anterior (la foto) no parpadea */
+.slide.sin-fundido.active{transition:none}
+
+/* ---------- tipografía ---------- */
+h1,h2,h3,p{margin:0}
+.t-hero{font-size:112px; line-height:1.06; letter-spacing:-.012em}
+.t-section{font-size:82px; line-height:1.1; letter-spacing:-.01em}
+.t-title{font-size:60px; line-height:1.12; letter-spacing:-.008em; margin-bottom:22px}
+.t-lead{font-size:42px; line-height:1.42}
+.t-tiny{font-size:19px; line-height:1.6; color:var(--grey)}
+.dim{color:var(--grey)}
+.c-gold{color:var(--gold); --fg:var(--gold)}
+.c-red{color:var(--red); --fg:var(--red)}
+.c-blue{color:var(--blue); --fg:var(--blue)}
+.c-magenta{color:var(--magenta); --fg:var(--magenta)}
+.c-orange{color:var(--orange); --fg:var(--orange)}
+
+.slidetag{
+  position:absolute; left:180px; top:42px;
+  font-size:18px; letter-spacing:.16em; text-transform:uppercase; color:var(--grey-d);
+}
+
+/* ---------- unidades de animación ---------- */
+.el{--st:38ms}
+.w{display:inline-block; white-space:pre}
+.u{display:inline-block; position:relative; opacity:0; will-change:opacity,top,filter}
+.m-fade .u{display:inline}
+
+.el:not(.on):not(.leaving){opacity:0}
+.el.on{opacity:1}
+
+.el:not(.on) .u{opacity:0}
+.el.on.m-fade .u{animation:uFade .58s cubic-bezier(.22,.68,.3,1) both; animation-delay:calc(var(--i)*var(--st))}
+@keyframes uFade{
+  from{opacity:0; top:.34em; filter:blur(5px)}
+  to  {opacity:1; top:0; filter:blur(0)}
+}
+
+.m-write .u{color:transparent; -webkit-text-stroke:.02em var(--fg); text-stroke:.02em var(--fg)}
+.el.on.m-write .u{animation:uWrite .8s cubic-bezier(.3,.72,.28,1) both; animation-delay:calc(var(--i)*var(--st))}
+@keyframes uWrite{
+  0%  {opacity:0; color:transparent; -webkit-text-stroke-color:var(--fg); top:.09em; transform:scale(.9); filter:blur(4px)}
+  42% {opacity:1; color:transparent; -webkit-text-stroke-color:var(--fg); top:0; transform:none; filter:blur(0)}
+  100%{opacity:1; color:var(--fg); -webkit-text-stroke-color:transparent; top:0; transform:none; filter:blur(0)}
+}
+
+.el.leaving .u{animation:uOut .3s ease-in both; animation-delay:calc(var(--i)*6ms)}
+.el.leaving.m-write .u{animation-name:uOutW}
+@keyframes uOut{
+  from{opacity:1; top:0; filter:blur(0)}
+  to  {opacity:0; top:-.16em; filter:blur(5px)}
+}
+@keyframes uOutW{
+  from{opacity:1; color:var(--fg); -webkit-text-stroke-color:transparent; top:0; filter:blur(0)}
+  to  {opacity:0; color:var(--fg); -webkit-text-stroke-color:transparent; top:-.16em; filter:blur(5px)}
+}
+
+.el.on.instant .u{animation:none!important; opacity:1; top:0; transform:none; filter:none}
+.el.on.instant.m-write .u{color:var(--fg); -webkit-text-stroke-color:transparent}
+
+/* lo que no es texto: m-pop aparece con un fundido; .trazo (un path con pathLength="1") se dibuja */
+.el.m-pop{transition:opacity .6s ease, transform .6s cubic-bezier(.22,.68,.3,1), filter .6s ease}
+.el.m-pop:not(.on){transform:scale(.97); filter:blur(6px)}
+.el.m-pop.leaving{opacity:0; transition-duration:.3s}
+.el .trazo{stroke-dasharray:1 1; stroke-dashoffset:1; transition:stroke-dashoffset .9s cubic-bezier(.4,.1,.25,1)}
+.el.on .trazo{stroke-dashoffset:0}
+.el.instant, .el.instant .trazo{transition:none!important}
+.st{display:none}
+
+/* ---------- portada ---------- */
+.c-ambar{color:#e8a800; --fg:#e8a800}
+.qr{display:block; width:520px; height:520px}
+.logo{font-family:Impact,'Anton','Haettenschweiler','Arial Narrow Bold',sans-serif; font-size:150px; line-height:1; letter-spacing:.01em}
+
+/* ---------- piezas comunes ---------- */
+.foto{position:absolute; width:180px; height:150px; object-fit:cover; border:5px solid #fff;
+  box-shadow:0 3px 14px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06)}
+/* --d: un retraso propio al aparecer (para que varias piezas del mismo paso entren una tras otra) */
+.el.m-pop.on{transition-delay:var(--d, 0s)}
+.flecha{position:absolute; overflow:visible}
+.flecha .trazo{fill:none; stroke:var(--ink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round}
+.lista-p{display:grid; gap:40px; margin-top:30px; max-width:1240px}
+.lista-p p{font-size:40px; line-height:1.35; padding-left:1.1em; text-indent:-1.1em}
+.lista-p .dim-n{color:var(--grey); font-size:.8em}
+
+/* ---------- pantalla de carga ---------- */
+#carga{position:fixed; inset:0; z-index:50; background:var(--bg); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:26px; cursor:pointer; transition:opacity .6s ease}
+#carga.lista{opacity:0; pointer-events:none}
+#carga[hidden]{display:none}
+#carga .logo{font-size:96px}
+#carga-barra{width:min(520px, 70vw); height:4px; background:#e6e6e6; border-radius:3px; overflow:hidden}
+#carga-barra i{display:block; height:100%; width:0; background:var(--blue); border-radius:3px; transition:width .25s ease}
+#carga-texto{font-size:20px; color:var(--grey)}
+
+canvas.escena{position:absolute; inset:0; width:1600px; height:900px; display:block}
+
+/* ---------- controles ---------- */
+#bar{
+  position:fixed; left:0; right:0; bottom:0; height:58px;
+  display:flex; align-items:center; gap:18px;
+  padding:0 24px;
+  background:linear-gradient(to top, rgba(255,255,255,.97), rgba(255,255,255,.8));
+  border-top:1px solid var(--line);
+  font-family:var(--serif);
+  z-index:10;
+}
+.btn{
+  appearance:none; background:transparent; border:1px solid #d4d4d4; color:var(--ink);
+  width:36px; height:36px; border-radius:50%; cursor:pointer;
+  font-size:17px; line-height:1; display:flex; align-items:center; justify-content:center;
+  transition:border-color .18s, background .18s, color .18s; flex:none;
+  font-family:var(--serif);
+}
+.btn:hover{border-color:var(--blue); color:var(--blue)}
+.btn:active{background:var(--blue-l)}
+
+#track{position:relative; flex:1 1 auto; height:36px; display:flex; align-items:center}
+#ticks{position:absolute; left:0; right:0; top:50%; height:14px; transform:translateY(-50%); pointer-events:none}
+#ticks i{position:absolute; top:0; width:1px; height:14px; background:#cfcfcf}
+#slider{
+  -webkit-appearance:none; appearance:none; width:100%; background:transparent; margin:0; cursor:pointer; position:relative; z-index:2;
+}
+#slider::-webkit-slider-runnable-track{height:4px; background:#e6e6e6; border-radius:3px}
+#slider::-moz-range-track{height:4px; background:#e6e6e6; border-radius:3px}
+#slider::-moz-range-progress{height:4px; background:var(--blue); border-radius:3px}
+#slider::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none;
+  width:16px; height:16px; border-radius:50%; background:var(--blue); margin-top:-6px;
+  box-shadow:0 0 0 0 rgba(47,111,208,.28); transition:box-shadow .18s;
+}
+#slider:hover::-webkit-slider-thumb,#slider:active::-webkit-slider-thumb{box-shadow:0 0 0 10px rgba(47,111,208,.16)}
+#slider::-moz-range-thumb{width:16px; height:16px; border:none; border-radius:50%; background:var(--blue)}
+#fill{position:absolute; left:0; top:50%; height:4px; background:var(--blue); border-radius:3px; transform:translateY(-50%); pointer-events:none; z-index:1}
+
+#meta{display:flex; align-items:baseline; gap:18px; flex:none; min-width:280px; justify-content:flex-end}
+#count{font-family:var(--mono); font-size:16px; color:var(--grey)}
+#label{font-size:17px; color:var(--grey); max-width:0; white-space:nowrap; overflow:hidden}
+@media (min-width:900px){#label{max-width:320px; text-overflow:ellipsis}}
+
+/* ---------- en el celular: flechas a los lados y una barra más compacta ---------- */
+.lado{display:none; position:fixed; top:50%; transform:translateY(-50%); z-index:9; width:44px; height:44px; border-radius:50%;
+  border:1px solid #d4d4d4; background:rgba(255,255,255,.85); color:var(--ink); font-size:20px; line-height:1;
+  align-items:center; justify-content:center; font-family:var(--serif); padding:0; -webkit-tap-highlight-color:transparent}
+.lado:active{background:var(--blue-l)}
+#lado-izq{left:8px} #lado-der{right:8px}
+@media (pointer:coarse), (max-width:820px){
+  .lado{display:flex}
+  #bar{gap:10px; padding:0 10px}
+  #meta{min-width:0}
+  #label{display:none}
+  #full{display:none}
+}
+body.fs #viewport{bottom:0}
+body.fs #bar{transform:translateY(100%); transition:transform .28s ease}
+body.fs.bar-show #bar{transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  .el.on .u,.el.leaving .u{animation-duration:.3s!important; animation-delay:0s!important}
+  .slide{transition-duration:.2s!important}
+}
+
+/* ---------- fórmulas (MathML con Latin Modern Math, incrustada en math.css) ---------- */
+math{font-family:'LM Math', 'Latin Modern Math', 'STIX Two Math', serif}
+.m-f{color:var(--blue)} .m-p{color:var(--magenta)} .m-a{color:var(--orange)}
+
+/* una fórmula que cambia por pasos: cada .var[data-v] se ve desde el paso data-v hasta que llega la siguiente */
+.ciclo{position:relative; width:1440px; height:300px}
+.ciclo .var{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  opacity:0; transform:translateY(.4em); filter:blur(6px); font-size:84px;
+  transition:opacity .45s ease, transform .55s cubic-bezier(.22,.68,.3,1), filter .45s ease}
+.ciclo .var.vis{opacity:1; transform:none; filter:none; transition-delay:.12s}
+.ciclo .var.fue{transform:translateY(-.4em)}
+.ciclo math[display=block]{margin:0}
+.var-nombre{font-size:30px; color:var(--grey); margin-top:18px; height:0; overflow:visible; white-space:nowrap}
+.fila-ec{display:flex; align-items:baseline; gap:.28em}
+/* fórmula por piezas (.ecu-pasos): cada .alt se ve en los pasos de data-pasos; cada .slot anima su ancho al de la pieza visible */
+.ecu-pasos{font-size:84px; text-align:center; pointer-events:none}
+.ecu-pasos .fila{display:flex; justify-content:center; align-items:baseline}
+.ecu-pasos .slot{display:inline-grid; white-space:nowrap; transition:width .55s cubic-bezier(.22,.68,.3,1)}
+.ecu-pasos .slot > .alt{grid-area:1/1; justify-self:start; display:inline-block}
+.ecu-pasos .alt{opacity:0; filter:blur(6px); transition:opacity .45s ease, filter .45s ease}
+.ecu-pasos .alt.vis{opacity:1; filter:none; transition-delay:.12s}
+.ecu-pasos .nota{font-size:30px; color:var(--grey); margin:18px 0 0}
+
+/* ---------- triqui ---------- */
+.tq-titulo{position:absolute; left:110px; top:52px; font-size:52px}
+.tq-tablero{position:absolute; left:90px; top:160px; width:610px; height:610px; overflow:hidden}
+.tq-tablero{cursor:grab}
+.tq-3d{position:absolute; left:760px; top:110px; width:820px; height:700px; display:block; cursor:grab}
+.tq-3d:active{cursor:grabbing}
+.tq-estado{position:absolute; left:90px; top:792px; width:620px; text-align:center; font-size:32px}
+.tq-estado .x{color:var(--blue)} .tq-estado .o{color:var(--magenta)}
+.tq-regla{position:absolute; left:760px; top:808px; width:820px; text-align:center; font-size:22px; color:var(--grey)}
+.tq-zoom{position:absolute; left:612px; top:112px; display:flex; gap:6px; z-index:2}
+.tq-zoom button{width:40px; height:40px; border-radius:50%; border:1.5px solid #cfcfcf; background:rgba(255,255,255,.92); font:24px var(--serif); cursor:pointer; padding:0}
+.tq-zoom button:hover{border-color:var(--blue); color:var(--blue)}
+.tq-otra{position:absolute; right:110px; top:62px; font:26px var(--serif); color:var(--ink); background:#fff;
+  border:1.5px solid #cfcfcf; border-radius:10px; padding:6px 18px; cursor:pointer}
+.tq-otra:hover{border-color:var(--blue); color:var(--blue)}
+
+/* ---------- portada «Geometría» (regla y compás) ---------- */
+.geo-svg{width:1400px; height:auto; display:block}
+
+/* ---------- los geómetras ---------- */
+.gm-fila{display:flex; align-items:flex-start; justify-content:center; gap:30px; margin-top:40px}
+.gm-fig{display:flex; flex-direction:column; align-items:center; text-align:center}
+.gm-fig img{height:300px; width:auto; display:block; box-shadow:0 3px 14px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06)}
+.gm-nombre{font-size:30px; margin-top:16px; white-space:nowrap}
+.gm-fecha{font-size:24px; color:var(--grey); margin-top:4px; height:30px}
+
+/* ---------- Elementos: definiciones, nociones comunes, postulados ---------- */
+.el-titulo{font-size:56px; text-align:center; margin:0 0 26px}
+.el-defs{columns:3; column-gap:46px; font-size:18.5px; line-height:1.42; text-align:left; hyphens:none}
+.el-defs p{break-inside:avoid; margin:0 0 7px; padding-left:1.6em; text-indent:-1.6em}
+.el-defs p.grande{font-size:24px; line-height:1.4; margin-bottom:12px}
+.el-lista{display:grid; gap:26px; max-width:1240px; margin:0 auto}
+.el-lista p{font-size:34px; line-height:1.38; padding-left:1.6em; text-indent:-1.6em}
+.el-lista p.rojo{color:var(--red); transition:color .6s}
+.el-num{color:var(--grey); display:inline-block; width:1.6em; text-indent:0}
+.el.post5-rojo{display:none}
+
+/* ---------- el juego de regla y compás ---------- */
+.eu-tablero{position:absolute; left:110px; top:150px; width:1000px; height:640px; background:#fbf9f3; border:1px solid #ddd6c6; border-radius:6px; cursor:crosshair}
+.eu-panel{position:absolute; left:1150px; top:150px; width:340px; display:flex; flex-direction:column; gap:14px}
+.eu-panel p{font-size:24px; line-height:1.4; margin:0}
+.eu-herr, .eu-acc{font:24px var(--serif); text-align:left; background:#fff; border:1.5px solid #cfcfcf; border-radius:10px; padding:10px 16px; cursor:pointer; color:var(--ink)}
+.eu-herr:hover, .eu-acc:hover{border-color:var(--blue); color:var(--blue)}
+.eu-herr.activo{border-color:var(--blue); background:var(--blue-l); color:var(--blue)}
+.eu-herr small{display:block; font-size:17px; color:var(--grey)}
+.eu-acciones{display:flex; gap:10px}
+.eu-acciones .eu-acc{flex:1; text-align:center; font-size:20px}
+.eu-estado{font-size:24px; color:var(--grey); min-height:70px}
+.eu-estado.listo{color:var(--green)}
+
+/* ---------- la Proposición 1 ---------- */
+.pr-texto{position:absolute; left:110px; top:120px; width:700px}
+.pr-texto h2{font-size:52px; margin-bottom:10px}
+.pr-texto .enunciado{font-size:30px; font-style:italic; margin-bottom:22px}
+.pr-texto p{font-size:21.5px; line-height:1.45; margin:0 0 9px; text-align:justify}
+.pr-texto .ref{color:var(--grey)}
+.pr-svg{position:absolute; left:830px; top:150px; width:720px; height:600px}
+
+/* ---------- los Elementos enteros ---------- */
+.lb-3d{position:absolute; inset:0; width:1600px; height:900px; display:block}
+
+/* ---------- quinto postulado y Playfair ---------- */
+.par-texto{position:absolute; left:110px; top:130px; width:640px}
+.par-texto h2{font-size:52px; margin-bottom:24px}
+.par-texto p{font-size:28px; line-height:1.45; margin:0 0 18px}
+.par-texto .dim{font-size:24px}
+.par-svg{position:absolute; left:770px; top:150px; width:780px; height:570px}
+
+/* ---------- los que intentaron demostrar el quinto postulado ---------- */
+.pe-img{position:absolute; left:110px; top:130px; width:470px; height:600px; display:flex; flex-direction:column; align-items:center; justify-content:center}
+.pe-img img{max-width:470px; max-height:560px; box-shadow:0 3px 14px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06)}
+.pe-img .pie{font-size:18px; color:var(--grey); margin-top:12px; text-align:center}
+.pe-texto{position:absolute; left:650px; top:130px; width:840px}
+.pe-texto h2{font-size:56px; line-height:1.1}
+.pe-texto .fechas{font-size:28px; color:var(--grey); margin:8px 0 34px}
+.pe-texto ul{margin:0; padding-left:1.1em}
+.pe-texto li{font-size:29px; line-height:1.42; margin-bottom:18px}
+
+/* ---------- infinitos primos (IX.20) ---------- */
+.pp-texto{position:absolute; left:110px; top:100px; width:640px}
+.pp-texto h2{font-size:46px; margin-bottom:6px}
+.pp-texto p{font-size:21.5px; line-height:1.45; margin:0 0 10px; text-align:justify; opacity:0; transition:opacity .7s ease}
+.pp-texto p.enunciado{font-size:27px; font-style:italic; margin-bottom:18px}
+.pp-texto .ref{color:var(--grey)}
+.pp-svg{position:absolute; left:790px; top:130px; width:760px; height:600px}
+
+/* ---------- Saccheri y su cuadrilátero ---------- */
+.sa-texto{position:absolute; left:110px; top:90px; width:720px}
+.sa-texto h2{font-size:54px; line-height:1.1}
+.sa-texto .fechas{font-size:24px; color:var(--grey); margin:6px 0 22px}
+.sa-texto ul{margin:0; padding-left:1.1em}
+.sa-texto li{font-size:24px; line-height:1.4; margin-bottom:12px}
+.sa-cita{margin:18px 0 0; padding-left:22px; border-left:4px solid var(--blue); font-size:25px; line-height:1.4; font-style:italic}
+.sa-svg{position:absolute; left:850px; top:150px; width:720px; height:600px}
+
+/* ---------- Bolyai: dos retratos, citas ---------- */
+.pe-img.doble{flex-direction:row; align-items:flex-end; gap:18px}
+.pe-img.doble figure{margin:0; display:flex; flex-direction:column; align-items:center}
+.pe-img.doble img{height:330px; width:auto}
+.pe-cita{margin:6px 0 0; padding-left:20px; border-left:4px solid var(--blue); font-style:italic}
+.pe-texto.compacto li{font-size:25px; margin-bottom:14px}
+
+/* ---------- Playfair y sus dos negaciones ---------- */
+.ng-arriba{position:absolute; left:110px; right:110px; top:70px; text-align:center}
+.ng-arriba h2{font-size:44px; margin-bottom:8px}
+.ng-arriba p{font-size:28px}
+.ng-col{position:absolute; top:250px; width:640px; text-align:center}
+.ng-col.izq{left:110px} .ng-col.der{right:110px}
+.ng-col h3{font-size:38px; height:48px; margin:0 0 6px}
+.ng-col p{font-size:25px; line-height:1.4; margin:0 0 6px}
+.neg-svg{width:500px; height:393px; display:block; margin:0 auto}
+.ng-et{position:absolute; font-size:56px; font-style:italic; transform:translateY(-78%); pointer-events:none; z-index:2}
+.ng-3d{position:absolute; inset:0; width:1600px; height:900px; display:block; opacity:0; transition:opacity .6s; pointer-events:none}
+
+/* ---------- geodésicas y proyecciones ---------- */
+.gd-globo{position:absolute; left:930px; top:120px; width:620px; height:600px}
+.gd-globo.grande{left:600px; top:90px; width:900px; height:720px}
+.gd-lienzo{width:100%; height:100%; display:block; cursor:grab}
+.gd-panel{position:absolute; left:110px; top:170px; width:440px}
+.gd-panel p{font-size:28px; line-height:1.45; margin:0 0 20px}
+.gd-borrar{font:22px var(--serif); background:#fff; border:1.5px solid #cfcfcf; border-radius:10px; padding:8px 18px; cursor:pointer}
+.gd-borrar:hover{border-color:var(--blue); color:var(--blue)}
+.gd-izq{position:absolute; left:40px; top:118px; width:940px; height:615px; display:flex; align-items:center; justify-content:center}
+.gd-mapa{max-width:940px; max-height:615px; cursor:crosshair; box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.slide.proy .gd-borrar{position:absolute; right:110px; top:52px}
+.gd-tri p{font-size:24px; margin:10px 0 0}
+.slide.proy .gd-tri{position:absolute; right:240px; top:44px; text-align:right}
+.slide.proy .gd-globo{left:990px; top:100px; width:595px; height:630px}
+.gd-ang{position:absolute; transform:translate(-50%, -50%); font-size:20px; color:#e2701b; font-weight:bold; pointer-events:none;
+  text-shadow:0 0 4px #fff, 0 0 8px #fff}
+.gd-abajo{position:absolute; left:110px; right:110px; top:738px; font-size:23px; line-height:1.4}
+.gd-abajo p.dim{font-size:21px}
+.gd-abajo b.si{color:var(--green)} .gd-abajo b.no{color:var(--red)}
+
+/* ---------- el disco de Poincaré y Escher ---------- */
+.pc-svg{position:absolute; left:440px; top:100px; width:720px; height:720px; cursor:crosshair}
+.pc-panel{position:absolute; left:110px; top:170px; width:330px}
+.pc-panel p{font-size:24px; line-height:1.45; margin:0 0 18px}
+.pc-borrar{font:22px var(--serif); background:#fff; border:1.5px solid #cfcfcf; border-radius:10px; padding:8px 18px; cursor:pointer}
+.pc-borrar:hover{border-color:var(--blue); color:var(--blue)}
+.pc-res{position:absolute; right:60px; top:170px; width:380px; text-align:right; font-size:24px}
+.pc-res p{margin:0 0 10px}
+.es-img{position:absolute; left:50%; top:40px; transform:translateX(-50%); height:740px; width:auto}
+.es-pie{position:absolute; left:0; right:0; top:800px; text-align:center; font-size:30px}
+
+/* ---------- el 3-toro ---------- */
+.slide.tretoro{background:#070b18}
+.tt-3d{position:absolute; inset:0; width:1600px; height:900px}
+.slide.tretoro .hm-titulo, .slide.tretoro .tt-nota{display:none}   /* sin título ni texto abajo */
+.slide.tretoro .hm-titulo{color:#fff; z-index:2}
+.slide.tretoro .tt-nota{position:absolute; left:0; right:0; bottom:40px; text-align:center; font-size:32px; color:#e8ecf5; z-index:2;
+  text-shadow:0 0 8px #070b18, 0 0 16px #070b18}
+.slide.tretoro .tt-nota:not(.on), .slide.tretoro .tt-nota.on:has(~ .tt-nota.on){opacity:0}
+
+/* ---------- Thurston y el menú de las ocho geometrías ---------- */
+.th-frase{font-size:30px; line-height:1.4; margin:0 0 22px}
+.th-lista{display:grid; grid-template-columns:1fr; gap:10px; margin:0; padding:0; list-style:none}
+.th-lista li{font-size:23px; line-height:1.3}
+.th-lista b{display:inline-block; min-width:130px; color:var(--blue)}
+.slide.menu-geo{background:#fff}
+.mg-marco{position:absolute; inset:0; width:1600px; height:900px; border:0; background:#fff}
+.mg-aviso{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:var(--ink); text-align:center; font-size:30px}
+.mg-aviso code{font-family:var(--mono); background:#f1f3f7; padding:4px 12px; border-radius:6px}
+.mg-abrir{position:absolute; right:30px; bottom:24px; font:22px var(--serif); color:var(--ink); background:#fff; border:1.5px solid #cfcfcf; border-radius:10px; padding:8px 18px; cursor:pointer; text-decoration:none; z-index:2}
+.mg-abrir:hover{border-color:var(--blue); color:var(--blue)}
+
+.slide.gracias .gr-texto{position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; z-index:2;
+  font-size:180px; font-weight:bold; color:#fff; --fg:#fff; letter-spacing:.01em; text-shadow:0 0 30px #070b18, 0 0 60px #070b18, 0 0 12px #070b18; pointer-events:none}
+/* ---------- curvatura negativa ---------- */
+.sl-3d{position:absolute; inset:0; width:1600px; height:900px; display:block; cursor:grab}
+.sl-k{position:absolute; transform:translate(14px, -50%); font-size:36px; font-style:italic; pointer-events:none;
+  text-shadow:0 0 6px #fff, 0 0 12px #fff; transition:opacity .3s}
+.ce-3d{position:absolute; left:200px; top:90px; width:1200px; height:640px}
+.slide.curv-esfera .hm-nota{position:absolute; left:0; right:0; bottom:46px}
+.slide.curv-esfera .hm-nota:not(.on), .slide.curv-esfera .hm-nota.on:has(~ .hm-nota.on){opacity:0}
+.sl-borrar{position:absolute; right:110px; top:52px; font:22px var(--serif); background:#fff; border:1.5px solid #cfcfcf; border-radius:10px; padding:8px 18px; cursor:pointer; z-index:3}
+.sl-borrar:hover{border-color:var(--blue); color:var(--blue)}
+.sl-res{position:absolute; right:110px; top:110px; text-align:right; font-size:26px; pointer-events:none}
+.sl-res p{margin:0 0 6px}
+.sl-ang{position:absolute; transform:translate(-50%,-50%); font-size:22px; font-weight:bold; color:#e2701b; pointer-events:none; text-shadow:0 0 4px #fff, 0 0 8px #fff}
+.sl-formula{position:absolute; right:110px; top:150px; font-size:44px; text-align:right; pointer-events:none;
+  text-shadow:0 0 8px #fff, 0 0 16px #fff}
+.sl-formula .neg{display:block; font-size:34px; color:var(--grey); margin-top:8px}
+/* ---------- la cota de Euler ---------- */
+.euler{display:flex; flex-direction:column; align-items:center; gap:34px; font-size:56px}
+.euler .nota{font-size:28px; color:var(--grey); margin-top:-18px}
+.euler .final{font-size:72px}
+.euler .final .kn-g, .euler .c-blue{color:var(--blue)}
+
+/* ---------- K_n en su superficie ---------- */
+#kn-cab{position:absolute; left:110px; right:110px; top:52px; display:flex; align-items:center; justify-content:space-between; gap:40px}
+.kn-entrada{display:flex; align-items:baseline; gap:16px; font-size:52px}
+.kn-entrada label{font-style:italic}
+#kn-n{font:inherit; font-size:52px; width:2.6em; padding:2px 6px 0 14px; border:0; border-bottom:2px solid var(--line);
+  background:transparent; color:var(--ink); outline:none; -moz-appearance:textfield; transition:border-color .2s}
+#kn-n:focus{border-bottom-color:var(--blue)}
+#kn-n::-webkit-inner-spin-button{opacity:.35}
+#kn-formula{font-size:40px; display:flex; align-items:center; gap:.28em}
+.techo{position:relative; display:inline-block; padding:.06em .3em 0; line-height:1}
+.techo::before, .techo::after{content:''; position:absolute; top:0; bottom:-.08em; width:.2em; border-top:1.6px solid var(--ink)}
+.techo::before{left:0; border-left:1.6px solid var(--ink)}
+.techo::after{right:0; border-right:1.6px solid var(--ink)}
+.techo math{display:block}
+#kn-formula math{margin:0}
+#kn-formula .kn-g{color:var(--blue)}
+#kn-aviso{position:absolute; left:110px; top:136px; font-size:22px; color:var(--red)}
+#kn-3d{position:absolute; left:40px; top:150px; width:920px; height:640px; display:block; cursor:grab}
+#kn-3d:active{cursor:grabbing}
+#kn-grafo{position:absolute; left:990px; top:190px; width:560px; height:560px; overflow:visible; cursor:pointer}
+.kn-pie{position:absolute; top:808px; font-size:28px; text-align:center}
+#kn-pie-izq{left:40px; width:920px}
+#kn-pie-der{left:990px; width:560px}
+.kn-pie math{font-size:1.05em}
+
+/* ---------- la hormiga ---------- */
+.hm-3d{position:absolute; inset:0; width:1600px; height:900px; display:block}
+.hm-titulo{position:absolute; left:110px; top:52px; font-size:52px}
+.hm-nota{position:absolute; left:0; right:0; bottom:46px; text-align:center; font-size:36px; color:var(--ink);
+  text-shadow:0 0 8px #fff, 0 0 16px #fff, 0 0 3px #fff;
+  transition:opacity .4s ease, filter .4s ease}
+.hm-nota.fuera{opacity:0; filter:blur(5px)}
+/* en las láminas de la hormiga (todas las superficies) no va el texto de abajo */
+.slide.hm .hm-nota, .slide.silla .hm-nota, .slide.curv-esfera .hm-nota{display:none}
+.slide.hm .hm-titulo{max-width:470px}
+</style>
+</head>
+<body tabindex="-1">
+
+<!-- mientras se cargan las fuentes; con un clic se puede seguir sin esperar -->
+<div id="carga" title="Clic para empezar sin esperar">
+  <p class="logo">ATARRA<span class="c-ambar">IA</span></p>
+  <div id="carga-barra"><i></i></div>
+  <p id="carga-texto">Cargando…</p>
+</div>
+
+<div id="viewport">
+<div id="stage">
+
+<!-- ════════════════════════ LÁMINAS ════════════════════════ -->
+
+<section class="slide center geo sin-fundido" data-label="Geometría">
+  <svg class="geo-svg" aria-label="Geometría, construida con regla y compás"></svg>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre" data-label="Los geómetras griegos">
+  <h2 class="hm-titulo">Los geómetras griegos</h2>
+  <div class="gm-fila" style="margin-top:250px">
+    <div class="gm-fig el m-pop" data-b="0"><img src="{{IMG:pitagoras}}" alt="Pitágoras"><p class="gm-nombre">Pitágoras</p><p class="gm-fecha">c. 570 – c. 495 a. C.</p></div>
+    <div class="gm-fig el m-pop" data-b="1"><img src="{{IMG:hipocrates}}" alt="Hipócrates de Quíos"><p class="gm-nombre">Hipócrates de Quíos</p><p class="gm-fecha">c. 470 – c. 410 a. C.</p></div>
+    <div class="gm-fig el m-pop" data-b="2"><img src="{{IMG:eudoxo}}" alt="Eudoxo de Cnido"><p class="gm-nombre">Eudoxo de Cnido</p><p class="gm-fecha">c. 408 – c. 355 a. C.</p></div>
+    <div class="gm-fig el m-pop" data-b="3"><img src="{{IMG:euclides}}" alt="Euclides"><p class="gm-nombre">Euclides</p><p class="gm-fecha">c. 325 – c. 265 a. C.</p></div>
+    <div class="gm-fig el m-pop" data-b="4"><img src="{{IMG:elementos}}" alt="Los Elementos"><p class="gm-nombre"><i>Los Elementos</i></p><p class="gm-fecha">c. 300 a. C.</p></div>
+  </div>
+</section>
+
+<section class="slide" data-label="Definiciones" style="padding:56px 110px">
+  <h2 class="el-titulo el m-write" data-b="0">Definiciones</h2>
+  <div class="el-defs">
+    <p class="el m-fade grande" data-b="1"><span class="el-num">1.</span>Un punto es lo que no tiene partes.</p>
+    <p class="el m-fade grande" data-b="2"><span class="el-num">2.</span>Una línea es una longitud sin anchura.</p>
+    <p class="el m-fade grande" data-b="3"><span class="el-num">3.</span>Los extremos de una línea son puntos.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">4.</span>Una línea recta es aquella que yace por igual respecto de los puntos que están en ella.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">5.</span>Una superficie es lo que solo tiene longitud y anchura.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">6.</span>Los extremos de una superficie son líneas.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">7.</span>Una superficie plana es aquella que yace por igual respecto de las rectas que están en ella.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">8.</span>Un ángulo plano es la inclinación mutua de dos líneas que se encuentran en un plano y no yacen en línea recta.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">9.</span>Cuando las líneas que comprenden el ángulo son rectas, el ángulo se llama rectilíneo.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">10.</span>Cuando una recta levantada sobre otra recta forma ángulos adyacentes iguales entre sí, cada uno de los ángulos iguales es recto, y la recta levantada se llama perpendicular a aquella sobre la que está.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">11.</span>Ángulo obtuso es el mayor que un recto.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">12.</span>Ángulo agudo es el menor que un recto.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">13.</span>Un límite es aquello que es extremo de algo.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">14.</span>Una figura es lo contenido por uno o varios límites.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">15.</span>Un círculo es una figura plana comprendida por una sola línea (llamada circunferencia) tal que todas las rectas que caen sobre ella desde uno de los puntos que están dentro de la figura son iguales entre sí.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">16.</span>Y ese punto se llama centro del círculo.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">17.</span>Un diámetro del círculo es una recta cualquiera trazada por el centro y terminada en ambos sentidos por la circunferencia del círculo; esa recta también divide el círculo en dos partes iguales.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">18.</span>Un semicírculo es la figura comprendida entre el diámetro y la circunferencia cortada por él. Y el centro del semicírculo es el mismo que el del círculo.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">19.</span>Figuras rectilíneas son las comprendidas por rectas: triláteras, las comprendidas por tres; cuadriláteras, por cuatro; multiláteras, por más de cuatro.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">20.</span>De las figuras triláteras, triángulo equilátero es el que tiene los tres lados iguales; isósceles, el que tiene solo dos lados iguales; y escaleno, el que tiene los tres lados desiguales.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">21.</span>Además, de las figuras triláteras, triángulo rectángulo es el que tiene un ángulo recto; obtusángulo, el que tiene un ángulo obtuso; y acutángulo, el que tiene los tres ángulos agudos.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">22.</span>De las figuras cuadriláteras, cuadrado es la que es equilátera y rectangular; rectángulo, la que es rectangular pero no equilátera; rombo, la que es equilátera pero no rectangular; romboide, la que tiene los lados y los ángulos opuestos iguales entre sí, pero no es equilátera ni rectangular. Y llámense trapecios las demás figuras cuadriláteras.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">23.</span>Son paralelas las rectas que, estando en el mismo plano y prolongándose indefinidamente en ambos sentidos, no se encuentran una a otra en ninguno de ellos.</p>
+  </div>
+</section>
+
+<section class="slide mid" data-label="Nociones comunes">
+  <h2 class="el-titulo el m-write" data-b="0">Nociones comunes</h2>
+  <div class="el-lista">
+    <p class="el m-fade" data-b="1"><span class="el-num">1.</span>Las cosas iguales a una misma cosa son también iguales entre sí.</p>
+    <p class="el m-fade" data-b="2"><span class="el-num">2.</span>Y si a cosas iguales se añaden cosas iguales, los totales son iguales.</p>
+    <p class="el m-fade" data-b="3"><span class="el-num">3.</span>Y si de cosas iguales se quitan cosas iguales, los restos son iguales.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">4.</span>Y las cosas que coinciden entre sí son iguales entre sí.</p>
+    <p class="el m-fade" data-b="5"><span class="el-num">5.</span>Y el todo es mayor que la parte.</p>
+  </div>
+</section>
+
+<section class="slide mid" data-label="Postulados">
+  <h2 class="el-titulo el m-write" data-b="0">Postulados</h2>
+  <div class="el-lista">
+    <p class="el m-fade" data-b="1"><span class="el-num">1.</span>Postúlese el trazar una línea recta desde un punto cualquiera hasta un punto cualquiera.</p>
+    <p class="el m-fade" data-b="2"><span class="el-num">2.</span>Y el prolongar continuamente una recta finita en línea recta.</p>
+    <p class="el m-fade" data-b="3"><span class="el-num">3.</span>Y el describir un círculo con cualquier centro y cualquier radio.</p>
+    <p class="el m-fade" data-b="4"><span class="el-num">4.</span>Y que todos los ángulos rectos son iguales entre sí.</p>
+    <p class="el m-fade post5" data-b="5"><span class="el-num">5.</span>Y que si una recta, al incidir sobre dos rectas, hace los ángulos internos del mismo lado menores que dos rectos, las dos rectas, prolongadas indefinidamente, se encontrarán por el lado en el que están los ángulos menores que dos rectos.</p>
+  </div>
+  <!-- último paso: el quinto postulado se pone rojo -->
+  <span class="st el post5-rojo" data-b="6"></span>
+</section>
+
+<section class="slide libre eu" data-label="Regla y compás">
+  <h2 class="hm-titulo">Con regla y compás</h2>
+  <svg class="eu-tablero interactivo" aria-label="Tablero de construcción con regla y compás"></svg>
+  <div class="eu-panel interactivo">
+    <p>Construye un <b>triángulo equilátero</b> sobre el segmento <i>AB</i>.</p>
+    <button class="eu-herr" data-herr="seg">Segmento<small>de un punto a otro (Post. 1)</small></button>
+    <button class="eu-herr" data-herr="recta">Recta<small>prolongada sin fin (Post. 2)</small></button>
+    <button class="eu-herr" data-herr="circ">Circunferencia<small>con centro y radio (Post. 3)</small></button>
+    <div class="eu-acciones"><button class="eu-acc" data-accion="deshacer">Deshacer</button><button class="eu-acc" data-accion="reiniciar">Reiniciar</button></div>
+    <p class="eu-estado"></p>
+  </div>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre pr" data-label="Proposición 1">
+  <div class="pr-texto">
+    <h2 class="el m-write" data-b="0">Proposición 1</h2>
+    <p class="enunciado el m-fade" data-b="0">Construir un triángulo equilátero sobre una recta finita dada.</p>
+    <p class="el m-fade" data-b="1">Sea <i>AB</i> la recta finita dada. Así pues, hay que construir un triángulo equilátero sobre la recta <i>AB</i>.</p>
+    <p class="el m-fade" data-b="2">Descríbase el círculo <i>BCD</i> con centro <i>A</i> y radio <i>AB</i> <span class="ref">[Post. 3]</span>,</p>
+    <p class="el m-fade" data-b="3">y otra vez el círculo <i>ACE</i> con centro <i>B</i> y radio <i>BA</i> <span class="ref">[Post. 3]</span>,</p>
+    <p class="el m-fade" data-b="4">y desde el punto <i>C</i>, donde los círculos se cortan, trácense las rectas <i>CA</i> y <i>CB</i> hasta los puntos <i>A</i> y <i>B</i> <span class="ref">[Post. 1]</span>.</p>
+    <p class="el m-fade" data-b="5">Y como el punto <i>A</i> es el centro del círculo <i>CDB</i>, <i>AC</i> es igual a <i>AB</i> <span class="ref">[Def. 15]</span>.</p>
+    <p class="el m-fade" data-b="6">Otra vez, como el punto <i>B</i> es el centro del círculo <i>CAE</i>, <i>BC</i> es igual a <i>BA</i> <span class="ref">[Def. 15]</span>.</p>
+    <p class="el m-fade" data-b="7">Pero se mostró que <i>CA</i> es igual a <i>AB</i>; así, <i>CA</i> y <i>CB</i> son ambas iguales a <i>AB</i>. Y las cosas iguales a una misma cosa son también iguales entre sí <span class="ref">[N. C. 1]</span>; así, <i>CA</i> es igual a <i>CB</i>. Por tanto, las tres rectas <i>CA</i>, <i>AB</i> y <i>BC</i> son iguales entre sí.</p>
+    <p class="el m-fade" data-b="8">Por tanto, el triángulo <i>ABC</i> es equilátero, y ha sido construido sobre la recta finita dada <i>AB</i>. Que es lo que había que hacer.</p>
+  </div>
+  <svg class="pr-svg" aria-label="La construcción con regla y compás"></svg>
+</section>
+
+<section class="slide libre lb" data-label="Los Elementos" data-paginas="{{IMG:elementos-paginas}}" data-prop1="{{IMG:elementos-prop1}}">
+  <canvas class="lb-3d" aria-label="Las 545 páginas de los Elementos sobre un plano"></canvas>
+  <p class="hm-nota"></p>
+  <span class="st el" data-b="0" data-nota="La Proposición 1, en los Elementos."></span>
+  <span class="st el" data-b="1" data-nota="Los Elementos completos: 13 libros, 465 proposiciones."></span>
+</section>
+
+<section class="slide libre primos" data-label="Hay infinitos primos">
+  <div class="pp-texto">
+    <h2>Proposición IX.20</h2>
+    <p class="enunciado" data-t="0" style="opacity:1">Los números primos son más que cualquier cantidad propuesta de números primos.</p>
+    <p data-t="0.3">Sean <i>A</i>, <i>B</i>, <i>C</i> los números primos propuestos. Digo que hay más números primos que <i>A</i>, <i>B</i>, <i>C</i>.</p>
+    <p data-t="3.3">Tómese el menor número medido por <i>A</i>, <i>B</i>, <i>C</i>, y sea <i>DE</i>;</p>
+    <p data-t="unidad">y añádase a <i>DE</i> la unidad <i>DF</i>. Entonces <i>EF</i> o es primo o no.</p>
+    <p data-t="caso1">Primero, sea primo. Entonces se han encontrado los números primos <i>A</i>, <i>B</i>, <i>C</i>, <i>EF</i>, que son más que <i>A</i>, <i>B</i>, <i>C</i>.</p>
+    <p data-t="g">Pero no sea <i>EF</i> primo. Entonces es medido por algún número primo <span class="ref">[VII.31]</span>; sea medido por el primo <i>G</i>. Digo que <i>G</i> no es ninguno de <i>A</i>, <i>B</i>, <i>C</i>. Pues, si es posible, séalo. Pero <i>A</i>, <i>B</i>, <i>C</i> miden a <i>DE</i>; así <i>G</i> también mide a <i>DE</i>. Y también mide a <i>EF</i>. Así <i>G</i>, siendo un número, medirá también a la unidad <i>DF</i> que queda: lo cual es absurdo.</p>
+    <p data-t="fin">Así, <i>G</i> no es ninguno de <i>A</i>, <i>B</i>, <i>C</i>, y se supuso primo. Por tanto, se han encontrado los números primos <i>A</i>, <i>B</i>, <i>C</i>, <i>G</i>, que son más que la cantidad propuesta. Que es lo que había que demostrar.</p>
+  </div>
+  <svg class="pp-svg" aria-label="La demostración con segmentos, regla y compás"></svg>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre quinto" data-label="El quinto postulado">
+  <div class="par-texto">
+    <h2 class="el m-write" data-b="0">El quinto postulado</h2>
+    <p class="el m-fade" data-b="0">Si una recta, al incidir sobre dos rectas, hace los ángulos internos del mismo lado menores que dos rectos, las dos rectas, prolongadas indefinidamente, se encontrarán por ese lado.</p>
+    <p class="el m-fade dim" data-b="1">Si α + β &lt; 180°, las rectas se cortan a la derecha.</p>
+    <p class="el m-fade dim" data-b="2">Mientras más se acerca α + β a 180°, más lejos se cortan.</p>
+  </div>
+  <svg class="par-svg" aria-label="Dos rectas cortadas por una transversal"></svg>
+</section>
+
+<section class="slide libre playfair" data-label="El axioma de Playfair">
+  <div class="par-texto">
+    <h2 class="el m-write" data-b="0">El axioma de Playfair</h2>
+    <p class="el m-fade" data-b="0">Dada una recta y un punto fuera de ella, existe <b>exactamente una</b> recta paralela a la dada que pasa por ese punto.</p>
+    <p class="el m-fade dim" data-b="0">John Playfair, 1795. Junto con los otros cuatro postulados, es equivalente al quinto.</p>
+    <p class="el m-fade dim" data-b="1">Un punto <i>P</i> fuera de la recta <i>ℓ</i>…</p>
+    <p class="el m-fade dim" data-b="2">…y la única paralela a <i>ℓ</i> que pasa por <i>P</i>.</p>
+  </div>
+  <svg class="par-svg" aria-label="Una recta y un punto fuera de ella"></svg>
+  <span class="st el" data-b="2"></span>
+</section>
+
+<section class="slide mid" data-label="Otros equivalentes">
+  <h2 class="el-titulo el m-write" data-b="0">Otros equivalentes del quinto postulado</h2>
+  <p class="el m-fade dim" data-b="0" style="font-size:28px; text-align:center; margin-bottom:34px">Junto con los otros cuatro postulados, cada uno de estos enunciados es equivalente al quinto:</p>
+  <div class="el-lista">
+    <p class="el m-fade" data-b="1"><span class="el-num">1.</span>La suma de los ángulos de todo triángulo es 180° <span class="dim">(postulado del triángulo)</span>.</p>
+    <p class="el m-fade" data-b="2"><span class="el-num">2.</span>Existe un triángulo cuyos ángulos suman 180°.</p>
+    <p class="el m-fade" data-b="3"><span class="el-num">3.</span>No hay un límite superior para el área de un triángulo <span class="dim">(axioma de Wallis)</span>.</p>
+  </div>
+</section>
+
+<section class="slide libre negaciones" data-label="Negar a Playfair">
+  <div class="ng-arriba">
+    <h2 class="el m-write" data-b="0">El axioma de Playfair</h2>
+    <p class="el m-fade" data-b="0">Por un punto exterior a una recta pasa <b>exactamente una</b> paralela.</p>
+  </div>
+  <div class="ng-col izq">
+    <h3 class="el m-write c-orange" data-b="1">Ninguna paralela</h3>
+    <p class="el m-fade" data-b="2">Por un punto exterior a una recta no pasa <b>ninguna</b> paralela: todas la cortan.</p>
+    <svg class="neg-svg el m-pop" data-b="2" aria-label="Una esfera: todos los círculos máximos por P cortan al ecuador"></svg>
+  </div>
+  <div class="ng-col der">
+    <h3 class="el m-write c-blue" data-b="1">Más de una paralela</h3>
+    <p class="el m-fade" data-b="2">Por un punto exterior a una recta pasan <b>infinitas</b> paralelas.</p>
+    <svg class="neg-svg el m-pop" data-b="2" aria-label="El disco de Poincaré: muchas rectas por P que no cortan a la recta"></svg>
+  </div>
+  <canvas class="ng-3d" aria-label="Dos rectas que se cortan; al alejarse, una esfera"></canvas>
+  <p class="hm-nota ng-nota"></p>
+  <span class="st el" data-b="3" data-nota="Dos rectas que se cortan…"></span>
+  <span class="st el" data-b="4" data-nota="…en una esfera: son círculos máximos, y dos círculos máximos siempre se cortan."></span>
+</section>
+
+<section class="slide libre geo-esfera" data-label="Geodésicas en la esfera">
+  <h2 class="hm-titulo">Geodésicas en la esfera</h2>
+  <div class="gd-panel interactivo">
+    <p>Haz clic en dos puntos de la esfera: aparece la <b>geodésica</b> que los une, un arco de círculo máximo.</p>
+    <p class="dim" style="font-size:24px">Arrastra para girarla. Un clic sobre un punto que ya está lo usa en el par siguiente.</p>
+    <button class="gd-borrar">Borrar</button>
+    <div class="gd-tri"></div>
+  </div>
+  <div class="gd-globo grande interactivo"></div>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre curv-esfera" data-label="Curvatura positiva">
+  <h2 class="hm-titulo">Curvatura positiva</h2>
+  <div class="ce-3d interactivo"></div>
+  <span class="sl-k sl-k1 c-orange">k₁ &gt; 0</span>
+  <span class="sl-k sl-k2 c-magenta">k₂ &gt; 0</span>
+  <p class="sl-formula el m-fade" data-b="2"><i>K</i> = <i>k</i>₁ · <i>k</i>₂ = (<span class="c-orange">+</span>) · (<span class="c-magenta">+</span>) = <b>+</b><span class="neg">curvatura positiva</span></p>
+  <p class="hm-nota el m-fade" data-b="0">La esfera.</p>
+  <p class="hm-nota el m-fade" data-b="1">En un punto, las curvaturas principales: las dos secciones se doblan hacia el mismo lado, k₁ &gt; 0 y k₂ &gt; 0.</p>
+  <p class="hm-nota el m-fade" data-b="2">La curvatura de Gauss es su producto: positiva. Por eso los ángulos de un triángulo suman más de 180°.</p>
+</section>
+
+<section class="slide libre proy" data-proy="mercator" data-tierra="1" data-label="Proyección de Mercator">
+  <h2 class="hm-titulo">Proyección de Mercator</h2>
+  <div class="gd-izq"><canvas class="gd-mapa interactivo" width="787" height="610"></canvas></div>
+  <div class="gd-globo interactivo"></div>
+  <div class="gd-abajo">
+    <p class="el m-fade" data-b="1"><b class="si">Conserva:</b> los <b>ángulos</b> (es conforme): el rumbo de la brújula es una recta en el mapa; por eso servía para navegar.</p>
+    <p class="el m-fade" data-b="1"><b class="no">No conserva:</b> las <b>áreas</b> (Groenlandia parece tan grande como África, y es unas 14 veces más pequeña) ni las distancias; las geodésicas se ven curvas.</p>
+    <p class="el m-fade dim" data-b="2">Mueve el ratón sobre el mapa o sobre la Tierra: la silueta de Colombia lo sigue.</p>
+  </div>
+  <span class="st el" data-b="0"></span>
+  <button class="gd-borrar interactivo">Borrar</button>
+  <div class="gd-tri"></div>
+</section>
+
+<section class="slide libre proy" data-proy="lambert" data-tierra="1" data-label="Proyección cilíndrica equivalente de Lambert">
+  <h2 class="hm-titulo">Proyección cilíndrica equivalente de Lambert</h2>
+  <div class="gd-izq"><canvas class="gd-mapa interactivo" width="940" height="299"></canvas></div>
+  <div class="gd-globo interactivo"></div>
+  <div class="gd-abajo">
+    <p class="el m-fade" data-b="1"><b class="si">Conserva:</b> las <b>áreas</b>: cada región ocupa en el mapa un área proporcional a la real.</p>
+    <p class="el m-fade" data-b="1"><b class="no">No conserva:</b> los <b>ángulos</b> ni las formas (cerca de los polos todo se aplasta); las geodésicas se ven curvas.</p>
+    <p class="el m-fade dim" data-b="2">Mueve el ratón sobre el mapa o sobre la Tierra: la silueta de Colombia lo sigue.</p>
+    <p class="el m-fade dim" data-b="3">Ahora, un marco de ángulos rectos: en la Tierra sus ángulos miden 90°; en el mapa, lo que se ve.</p>
+  </div>
+  <span class="st el" data-b="0"></span>
+  <button class="gd-borrar interactivo">Borrar</button>
+  <div class="gd-tri"></div>
+</section>
+
+<section class="slide libre proy" data-proy="gnomonica" data-tierra="1" data-label="Proyección gnomónica">
+  <h2 class="hm-titulo">Proyección gnomónica</h2>
+  <div class="gd-izq"><canvas class="gd-mapa interactivo" width="884" height="610"></canvas></div>
+  <div class="gd-globo interactivo"></div>
+  <div class="gd-abajo">
+    <p class="el m-fade" data-b="1"><b class="si">Conserva:</b> las <b>geodésicas</b>: todo círculo máximo se ve como una línea recta.</p>
+    <p class="el m-fade" data-b="1"><b class="no">No conserva:</b> ni los ángulos, ni las áreas, ni las distancias; y no cabe ni media esfera.</p>
+    <p class="el m-fade dim" data-b="2">Mueve el ratón sobre el mapa o sobre la Tierra: la silueta de Colombia lo sigue.</p>
+    <p class="el m-fade dim" data-b="3">Ahora, un marco de ángulos rectos: en la Tierra sus ángulos miden 90°; en el mapa, lo que se ve.</p>
+  </div>
+  <span class="st el" data-b="0"></span>
+  <button class="gd-borrar interactivo">Borrar</button>
+  <div class="gd-tri"></div>
+</section>
+
+<section class="slide libre proy" data-proy="estereografica" data-tierra="1" data-label="Proyección estereográfica">
+  <h2 class="hm-titulo">Proyección estereográfica</h2>
+  <div class="gd-izq"><canvas class="gd-mapa interactivo" width="884" height="610"></canvas></div>
+  <div class="gd-globo interactivo"></div>
+  <div class="gd-abajo">
+    <p class="el m-fade" data-b="1"><b class="si">Conserva:</b> los <b>ángulos</b> (es conforme), y lleva circunferencias a circunferencias.</p>
+    <p class="el m-fade" data-b="1"><b class="no">No conserva:</b> las <b>áreas</b> (crecen lejos del polo) ni las distancias; las geodésicas se ven como arcos de circunferencia, y el polo sur no cabe.</p>
+    <p class="el m-fade dim" data-b="2">Mueve el ratón sobre el mapa o sobre la Tierra: la silueta de Colombia lo sigue.</p>
+    <p class="el m-fade dim" data-b="3">Ahora, un marco de ángulos rectos: en la Tierra sus ángulos miden 90°; en el mapa, lo que se ve.</p>
+  </div>
+  <span class="st el" data-b="0"></span>
+  <button class="gd-borrar interactivo">Borrar</button>
+  <div class="gd-tri"></div>
+</section>
+
+<section class="slide libre" data-label="Proclo">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:proclo}}" alt="Proclo"><p class="pie">Portada de su comentario al libro I de los <i>Elementos</i> (Padua, 1560)</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Proclo</h2>
+    <p class="fechas el m-fade" data-b="0">410 – 485</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Escribió un comentario a los <i>Elementos</i> de Euclides.</li>
+      <li class="el m-fade" data-b="2">Comenta los intentos de deducir el quinto postulado de los otros cuatro; señala que Ptolomeo había dado una «demostración» falsa.</li>
+      <li class="el m-fade" data-b="3">Propone luego su propia demostración, también falsa…</li>
+      <li class="el m-fade" data-b="4">…pero da un postulado <b>equivalente</b> al quinto.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Ibn al-Haytham (Alhacén)">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:alhacen}}" alt="Ibn al-Haytham (Alhacén)"><p class="pie">Grabado del frontispicio de la <i>Selenographia</i> de Hevelius (1647)</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Ibn al-Haytham (Alhacén)</h2>
+    <p class="fechas el m-fade" data-b="0">965 – 1039</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Matemático árabe; intentó demostrar el postulado de las paralelas por <b>reducción al absurdo</b>.</li>
+      <li class="el m-fade" data-b="2">En ese intento introdujo el <b>movimiento</b> y las <b>transformaciones</b> en la geometría.</li>
+      <li class="el m-fade" data-b="3">Formuló el cuadrilátero que hoy se llama de Ibn al-Haytham–Lambert.</li>
+      <li class="el m-fade" data-b="4">Su intento tiene elementos parecidos a los cuadriláteros de Lambert y al axioma de Playfair.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Omar Jayam">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:khayyam}}" alt="Omar Jayam"><p class="pie">Estatua de Omar Jayam</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Omar Jayam</h2>
+    <p class="fechas el m-fade" data-b="0">1050 – 1123</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Matemático, astrónomo, filósofo y poeta persa.</li>
+      <li class="el m-fade" data-b="2">Criticó los intentos anteriores de demostrar el quinto postulado, incluido el de Ibn al-Haytham.</li>
+      <li class="el m-fade" data-b="3">Estudió el cuadrilátero con dos lados iguales perpendiculares a la base (hoy, de Jayam–Saccheri) y fue el primero en considerar los tres casos para sus ángulos superiores: <b>agudos, rectos u obtusos</b>.</li>
+      <li class="el m-fade" data-b="4">Descartó el caso agudo y el obtuso con un postulado suyo, y de ahí dedujo el de Euclides.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Nasir al-Din al-Tusi">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:tusi}}" alt="Nasir al-Din al-Tusi"><p class="pie">Sello postal iraní</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Nasir al-Din al-Tusi</h2>
+    <p class="fechas el m-fade" data-b="0">1201 – 1274</p>
+    <ul>
+      <li class="el m-fade" data-b="1">En su <i>Discusión que disipa la duda sobre las rectas paralelas</i> (1250) criticó en detalle el postulado de las paralelas y el intento de Jayam, un siglo anterior.</li>
+      <li class="el m-fade" data-b="2">Intentó demostrar el postulado por reducción al absurdo.</li>
+      <li class="el m-fade" data-b="3">Consideró los casos de lo que hoy llamamos geometría <b>elíptica</b> e <b>hiperbólica</b>, aunque descartó ambos.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Giordano Vitale">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:vitale}}" alt="Giordano Vitale"><p class="pie">Portada de su <i>De componendis gravium momentis</i> (Roma, 1687)</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Giordano Vitale</h2>
+    <p class="fechas el m-fade" data-b="0">1633 – 1711</p>
+    <ul>
+      <li class="el m-fade" data-b="1">En su libro <i>Euclide restituto</i> (1680, 1686) usó el cuadrilátero de Jayam–Saccheri.</li>
+      <li class="el m-fade" data-b="2">Demostró que si tres puntos de la cima <i>CD</i> equidistan de la base <i>AB</i>, entonces <i>AB</i> y <i>CD</i> son equidistantes en todas partes.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre saccheri" data-label="Girolamo Saccheri">
+  <div class="sa-texto">
+    <h2 class="el m-fade" data-b="0">Girolamo Saccheri</h2>
+    <p class="fechas el m-fade" data-b="0">1667 – 1733 · <i>Euclides ab omni naevo vindicatus</i> (1733)</p>
+    <ul>
+      <li class="el m-fade" data-b="0">Quería demostrar el quinto postulado a partir de los otros cuatro, por <b>reducción al absurdo</b>.</li>
+      <li class="el m-fade" data-b="1">Construyó un cuadrilátero: sobre un segmento <i>AB</i>, dos perpendiculares iguales <i>AD</i> y <i>BC</i>…</li>
+      <li class="el m-fade" data-b="2">…unidas por el segmento <i>DC</i>. Los ángulos en <i>C</i> y en <i>D</i> son iguales: o rectos, u obtusos, o agudos.</li>
+      <li class="el m-fade" data-b="3">Si son <b>rectos</b>, vale el quinto postulado. Bastaba descartar los otros dos casos.</li>
+      <li class="el m-fade" data-b="4">En el caso <b>obtuso</b> llegó correctamente a una contradicción (suponiendo, como Euclides, que las rectas se prolongan indefinidamente).</li>
+      <li class="el m-fade" data-b="5">El caso <b>agudo</b> no lo pudo refutar, aunque se convenció de que sí: sin saberlo, había demostrado muchos teoremas de la geometría hiperbólica.</li>
+    </ul>
+    <blockquote class="sa-cita el m-fade" data-b="6">«El quinto postulado de Euclides debe ser cierto, pues pensar lo contrario es <i>repugnante a la naturaleza de la línea recta</i>».</blockquote>
+  </div>
+  <svg class="sa-svg" aria-label="La construcción del cuadrilátero de Saccheri"></svg>
+</section>
+
+<section class="slide libre" data-label="János Bolyai">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:bolyai}}" alt="János Bolyai"><p class="pie">Retrato de fantasía, de Ferenc Márkos (2012): no se conserva ningún retrato auténtico de Bolyai. CC BY-SA 3.0</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">János Bolyai</h2>
+    <p class="fechas el m-fade" data-b="0">1802 – 1860</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Nació el 15 de diciembre de 1802 en Kolozsvár, en el Gran Principado de Transilvania, Reino de Hungría (hoy Cluj-Napoca, Rumania).</li>
+      <li class="el m-fade" data-b="2">Hijo de Zsuzsanna Benkő y del conocido matemático <b>Farkas Bolyai</b>.</li>
+      <li class="el m-fade" data-b="3">A los 13 años ya dominaba el cálculo y otras formas de la mecánica analítica, con las clases de su padre.</li>
+      <li class="el m-fade" data-b="4">Estudió en la Academia Militar Imperial y Real de Viena de 1818 a 1822 y recibió el grado de subteniente.</li>
+      <li class="el m-fade" data-b="5">A los 21 años ya era teniente; a los 22, primer teniente; y a los 24, capitán.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Bolyai y las paralelas">
+  <div class="pe-img doble el m-pop" data-b="0">
+    <figure><img src="{{IMG:bolyai}}" alt="János Bolyai"><p class="pie">János<br>(retrato de fantasía)</p></figure>
+    <figure><img src="{{IMG:farkas}}" alt="Farkas Bolyai"><p class="pie">Farkas Bolyai,<br>su padre</p></figure>
+  </div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Bolyai y las paralelas</h2>
+    <p class="fechas el m-fade" data-b="0">János y su padre, Farkas</p>
+    <ul>
+      <li class="el m-fade" data-b="1">János se obsesionó con el postulado de las paralelas de Euclides.</li>
+      <li class="el m-fade" data-b="2">Su padre, que había perseguido el mismo problema durante muchos años, le escribió en 1820:<blockquote class="pe-cita">«No debes intentar este camino hacia las paralelas. Lo conozco hasta el final. He atravesado esta noche sin fondo, que apagó toda luz y toda alegría de mi vida. Te lo suplico, deja en paz la ciencia de las paralelas… Aprende de mi ejemplo».</blockquote></li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Un extraño universo nuevo">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:apendice}}" alt="Lámina del Apéndice"><p class="pie">Lámina de figuras del <i>Apéndice</i> (1832)</p></div>
+  <div class="pe-texto compacto">
+    <h2 class="el m-fade" data-b="0">Un extraño universo nuevo</h2>
+    <p class="fechas el m-fade" data-b="0">János Bolyai, 1820 – 1832</p>
+    <ul>
+      <li class="el m-fade" data-b="1">János, sin embargo, persistió, y llegó a la conclusión de que el postulado es <b>independiente</b> de los demás axiomas, y de que sobre su negación se pueden construir otras geometrías <b>consistentes</b>.</li>
+      <li class="el m-fade" data-b="2">En 1823 le escribió a su padre:<blockquote class="pe-cita">«He descubierto cosas tan maravillosas que quedé asombrado… de la nada he creado un extraño universo nuevo».</blockquote></li>
+      <li class="el m-fade" data-b="3">Entre 1820 y 1823 preparó un tratado sobre las paralelas al que llamó <b>geometría absoluta</b>.</li>
+      <li class="el m-fade" data-b="4">Se publicó en 1832, como apéndice de un libro de texto de matemáticas de su padre.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Gauss">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:gauss}}" alt="Carl Friedrich Gauss"><p class="pie">Carl Friedrich Gauss, por Christian Albrecht Jensen (1840)</p></div>
+  <div class="pe-texto compacto">
+    <h2 class="el m-fade" data-b="0">Gauss</h2>
+    <p class="fechas el m-fade" data-b="0">Carl Friedrich Gauss, 1777 – 1855</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Al leer el <i>Apéndice</i>, escribió en una carta:<blockquote class="pe-cita">«Considero a este joven geómetra Bolyai un genio de primer orden».</blockquote></li>
+      <li class="el m-fade" data-b="2">Pero a su viejo amigo Farkas Bolyai le escribió:<blockquote class="pe-cita">«Alabarlo sería alabarme a mí mismo. Pues todo el contenido de la obra… coincide casi exactamente con mis propias meditaciones, que han ocupado mi mente durante los últimos treinta o treinta y cinco años».</blockquote></li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre" data-label="Lobachevski">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:lobachevski}}" alt="Nikolái Lobachevski"><p class="pie">Retrato de Lev Kriukov (c. 1839)</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">Nikolái Lobachevski</h2>
+    <p class="fechas el m-fade" data-b="0">1792 – 1856</p>
+    <ul>
+      <li class="el m-fade" data-b="1">Matemático ruso; profesor y luego rector de la Universidad de Kazán.</li>
+      <li class="el m-fade" data-b="2">Independientemente de Bolyai y de Gauss, desarrolló la geometría <b>hiperbólica</b>, en la que por un punto exterior a una recta pasan <b>infinitas</b> paralelas.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre silla" data-label="Curvatura negativa">
+  <canvas class="sl-3d interactivo" aria-label="Un paraboloide hiperbólico; luego una superficie de curvatura constante negativa"></canvas>
+  <h2 class="hm-titulo">Curvatura negativa</h2>
+  <span class="sl-k sl-k1 c-orange">k₁ &gt; 0</span>
+  <span class="sl-k sl-k2 c-magenta">k₂ &lt; 0</span>
+  <p class="sl-formula el m-fade" data-b="4"><i>K</i> = <i>k</i>₁ · <i>k</i>₂ = (<span class="c-orange">+</span>) · (<span class="c-magenta">−</span>) = <b>−</b><span class="neg">curvatura negativa</span></p>
+  <p class="hm-nota"></p>
+  <span class="sl-k sl-l">ℓ</span>
+  <span class="sl-k sl-p">P</span>
+  <span class="st el" data-b="0" data-nota="Por un punto exterior a una recta pasan infinitas paralelas…"></span>
+  <span class="st el" data-b="1" data-nota="…sobre una superficie: un pedazo de paraboloide hiperbólico."></span>
+  <span class="st el" data-b="2" data-nota="Haz clic en dos puntos para trazar la geodésica que los une; con tres, un triángulo: sus ángulos suman menos de 180°."></span>
+  <button class="sl-borrar interactivo">Borrar</button>
+  <div class="sl-res"></div>
+  <span class="st el" data-b="3" data-nota="En un punto, las curvaturas principales: k₁ &gt; 0 se dobla hacia un lado y k₂ &lt; 0 hacia el otro."></span>
+  <span class="st el" data-b="4" data-nota="La curvatura de Gauss es su producto: negativa."></span>
+  <span class="st el" data-b="5" data-nota="La extendemos con curvatura constante, K = −1…"></span>
+  <span class="st el" data-b="6" data-nota="…y empieza a cortarse a sí misma: en ℝ³ no cabe entera (teorema de Hilbert)."></span>
+</section>
+
+<section class="slide libre poincare" data-label="El disco de Poincaré">
+  <h2 class="hm-titulo">El disco de Poincaré</h2>
+  <div class="pc-panel interactivo">
+    <p>Las rectas son arcos de circunferencia perpendiculares al borde (o diámetros). El borde está infinitamente lejos.</p>
+    <p class="dim" style="font-size:21px">Haz clic en dos puntos para trazar la geodésica que los une; con tres, un triángulo. Un clic sobre un punto que ya está lo usa en el par siguiente.</p>
+    <button class="pc-borrar">Borrar</button>
+  </div>
+  <svg class="pc-svg interactivo" aria-label="El disco de Poincaré"></svg>
+  <div class="pc-res"></div>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre" data-label="Límite circular IV">
+  <img class="es-img el m-pop" data-b="0" src="{{IMG:escher}}" alt="M. C. Escher, Límite circular IV">
+  <p class="es-pie el m-fade" data-b="0">M. C. Escher, <i>Límite circular IV (Cielo e infierno)</i>, 1960</p>
+</section>
+
+<section class="slide center" data-label="Grafos completos en superficies">
+  <h1 class="t-hero el m-write" data-b="0">Grafos completos<br>en superficies</h1>
+  <p class="t-lead el m-fade dim" data-b="0" style="margin-top:40px; font-size:36px">¿En qué superficie cabe <math><msub><mi>K</mi><mi>n</mi></msub></math> sin cruces?</p>
+</section>
+
+<!-- interactiva: se escribe n; a la derecha K_n, a la izquierda la esfera con γ(K_n) asas y el encaje (arrastrar gira; clic en K_n repite) -->
+<section class="slide libre" id="kn-lamina" data-label="Kₙ en su superficie">
+  <div id="kn-cab">
+    <div class="kn-entrada"><label for="kn-n">n</label><span>=</span><input id="kn-n" type="number" value="7" step="1" inputmode="numeric" aria-label="Número de vértices"></div>
+    <div id="kn-formula"></div>
+  </div>
+  <p id="kn-aviso"></p>
+  <canvas id="kn-3d" class="interactivo" aria-label="La superficie de género mínimo con K_n encajado; se puede girar arrastrando"></canvas>
+  <svg id="kn-grafo" class="interactivo" viewBox="0 0 560 560" aria-label="El grafo completo K_n"></svg>
+  <p class="kn-pie" id="kn-pie-izq"></p>
+  <p class="kn-pie" id="kn-pie-der"></p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre hm" data-espacio="toro" data-label="Una hormiga en el toro">
+  <canvas class="hm-3d" aria-label="Un toro con una hormiga; luego su dominio fundamental"></canvas>
+  <h2 class="hm-titulo">Una hormiga en el toro</h2>
+  <p class="hm-nota"></p>
+  <!-- un paso por cada data-b; src/hormiga.js anima la escena según el mayor paso encendido -->
+  <span class="st el" data-b="0" data-nota=""></span>
+  <span class="st el" data-b="1" data-nota="Una hormiga camina sobre la superficie."></span>
+  <span class="st el" data-b="2" data-nota="Cortamos el toro y lo abrimos."></span>
+  <span class="st el" data-b="3" data-nota="Nos ponemos encima de la hormiga: esto es lo que ve, el dominio fundamental."></span>
+  <span class="st el" data-b="4" data-nota="Sale por la derecha y entra por la izquierda."></span>
+  <span class="st el" data-b="5" data-nota="Sale por arriba y entra por abajo."></span>
+  <span class="st el" data-b="6" data-nota="Sale por la esquina de arriba a la derecha y entra por la de abajo a la izquierda."></span>
+  <span class="st el" data-b="7" data-nota="Ahora tú: mueve la hormiga con el teclado. W avanza, S retrocede, A y D giran."></span>
+  <span class="st el" data-b="8"></span>
+  <span class="st el" data-b="9"></span>
+</section>
+
+<section class="slide libre hm" data-espacio="klein" data-label="Una hormiga en la botella de Klein">
+  <canvas class="hm-3d" aria-label="El dominio fundamental de la botella de Klein con una hormiga; luego la superficie"></canvas>
+  <h2 class="hm-titulo">Una hormiga en la botella de Klein</h2>
+  <p class="hm-nota"></p>
+  <span class="st el" data-b="0" data-nota="Volvemos al cuadrado del toro y cambiamos cómo se pegan los lados."></span>
+  <span class="st el" data-b="1" data-nota="Arriba y abajo ahora se pegan al revés."></span>
+  <span class="st el" data-b="2" data-nota="Sale por la derecha y entra por la izquierda, como antes."></span>
+  <span class="st el" data-b="3" data-nota="Sale por arriba y entra por abajo, pero del otro lado: reflejada."></span>
+  <span class="st el" data-b="4" data-nota="Va a la esquina de arriba a la derecha y sale por la de abajo a la derecha."></span>
+  <span class="st el" data-b="5" data-nota="Ahora tú: mueve la hormiga con el teclado. W avanza, S retrocede, A y D giran."></span>
+  <span class="st el" data-b="6" data-nota="Nos alejamos y pegamos los lados: la botella de Klein (en ℝ³ se corta a sí misma). Arrástrala con el ratón para girarla."></span>
+  <span class="st el" data-b="7" data-nota="La cortamos otra vez y volvemos al dominio fundamental."></span>
+  <span class="st el" data-b="8"></span>
+  <span class="st el" data-b="9"></span>
+</section>
+
+<section class="slide libre hm" data-espacio="cilindro" data-label="Una hormiga en el cilindro">
+  <canvas class="hm-3d" aria-label="El dominio fundamental de el cilindro con una hormiga; luego la superficie"></canvas>
+  <h2 class="hm-titulo">Una hormiga en el cilindro</h2>
+  <p class="hm-nota"></p>
+  <span class="st el" data-b="0" data-nota="Volvemos al cuadrado del toro y cambiamos cómo se pegan los lados."></span>
+  <span class="st el" data-b="1" data-nota="Izquierda y derecha ya no se pegan: son borde. Arriba y abajo, igual que en el toro."></span>
+  <span class="st el" data-b="2" data-nota="A la derecha está el borde: no puede seguir."></span>
+  <span class="st el" data-b="3" data-nota="Sale por arriba y entra por abajo, del mismo lado."></span>
+  <span class="st el" data-b="4" data-nota="Otra vuelta: siempre regresa igual."></span>
+  <span class="st el" data-b="5" data-nota="Ahora tú: mueve la hormiga con el teclado. W avanza, S retrocede, A y D giran."></span>
+  <span class="st el" data-b="6" data-nota="Nos alejamos y pegamos los lados: el cilindro. Arrástrala con el ratón para girarla."></span>
+  <span class="st el" data-b="7" data-nota="Lo cortamos otra vez y volvemos al dominio fundamental."></span>
+</section>
+
+<section class="slide libre hm" data-espacio="mobius" data-label="Una hormiga en la cinta de Möbius">
+  <canvas class="hm-3d" aria-label="El dominio fundamental de la cinta de Möbius con una hormiga; luego la superficie"></canvas>
+  <h2 class="hm-titulo">Una hormiga en la cinta de Möbius</h2>
+  <p class="hm-nota"></p>
+  <span class="st el" data-b="0" data-nota="Volvemos al cuadrado del toro y cambiamos cómo se pegan los lados."></span>
+  <span class="st el" data-b="1" data-nota="Izquierda y derecha ya no se pegan: son borde. Arriba y abajo se pegan al revés."></span>
+  <span class="st el" data-b="2" data-nota="A la derecha está el borde: no puede seguir."></span>
+  <span class="st el" data-b="3" data-nota="Sale por arriba y entra por abajo, del otro lado: reflejada."></span>
+  <span class="st el" data-b="4" data-nota="Una vuelta más y regresa a donde estaba, ya sin reflejar."></span>
+  <span class="st el" data-b="5" data-nota="Ahora tú: mueve la hormiga con el teclado. W avanza, S retrocede, A y D giran."></span>
+  <span class="st el" data-b="6" data-nota="Nos alejamos y pegamos los lados: la cinta de Möbius. Arrástrala con el ratón para girarla."></span>
+  <span class="st el" data-b="7" data-nota="La cortamos otra vez y volvemos al dominio fundamental."></span>
+</section>
+
+<section class="slide libre hm" data-espacio="proyectivo" data-label="Una hormiga en el plano proyectivo">
+  <canvas class="hm-3d" aria-label="El dominio fundamental de el plano proyectivo con una hormiga; luego la superficie"></canvas>
+  <h2 class="hm-titulo">Una hormiga en el plano proyectivo</h2>
+  <p class="hm-nota"></p>
+  <span class="st el" data-b="0" data-nota="Volvemos al cuadrado del toro y cambiamos cómo se pegan los lados."></span>
+  <span class="st el" data-b="1" data-nota="Los dos pares de lados se pegan al revés."></span>
+  <span class="st el" data-b="2" data-nota="Sale por la derecha y entra por la izquierda, pero abajo."></span>
+  <span class="st el" data-b="3" data-nota="Sale por arriba y entra por abajo, del otro lado."></span>
+  <span class="st el" data-b="4" data-nota="Llega a la esquina de arriba a la derecha y sale por esa misma esquina, de regreso."></span>
+  <span class="st el" data-b="5" data-nota="Ahora tú: mueve la hormiga con el teclado. W avanza, S retrocede, A y D giran."></span>
+  <span class="st el" data-b="6" data-nota="Nos alejamos y pegamos los lados: el plano proyectivo (la superficie de Boy, que se corta a sí misma). Arrástrala con el ratón para girarla."></span>
+  <span class="st el" data-b="7" data-nota="Lo cortamos otra vez y volvemos al dominio fundamental."></span>
+  <span class="st el" data-b="8"></span>
+  <span class="st el" data-b="9"></span>
+</section>
+
+<section class="slide libre tq" data-superficie="toro" data-label="Triqui en el toro">
+  <h2 class="tq-titulo">Triqui en el toro</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Las filas, columnas y diagonales siguen al otro lado del borde pegado.</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tq" data-superficie="klein" data-label="Triqui en la botella de Klein">
+  <h2 class="tq-titulo">Triqui en la botella de Klein</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Arriba y abajo se pegan al revés: lo que sale por arriba entra por abajo reflejado. (En ℝ³ la botella se corta a sí misma.)</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tq" data-superficie="cilindro" data-label="Triqui en el cilindro">
+  <h2 class="tq-titulo">Triqui en el cilindro</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Izquierda y derecha son borde. Arriba y abajo se pegan como en el toro.</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tq" data-superficie="mobius" data-label="Triqui en la cinta de Möbius">
+  <h2 class="tq-titulo">Triqui en la cinta de Möbius</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Izquierda y derecha son borde. Arriba y abajo se pegan al revés: lo que sale por arriba entra por abajo reflejado.</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tq" data-superficie="proyectivo" data-label="Triqui en el plano proyectivo">
+  <h2 class="tq-titulo">Triqui en el plano proyectivo</h2>
+  <button class="tq-otra">Otra partida</button>
+  <div class="tq-zoom interactivo"><button data-z="+" title="Acercar">+</button><button data-z="-" title="Alejar">−</button></div>
+  <svg class="tq-tablero interactivo" viewBox="-1 -1 7 7" aria-label="Tablero de 5 por 5"></svg>
+  <canvas class="tq-3d interactivo" aria-label="La superficie con el tablero; se puede girar arrastrando y jugar con clic"></canvas>
+  <p class="tq-estado"></p>
+  <p class="tq-regla">Gana quien haga 3 en línea. Los dos pares de lados se pegan al revés. (En ℝ³ el plano proyectivo se corta a sí mismo: es la superficie de Boy.)</p>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tretoro" data-label="El 3-toro">
+  <div class="tt-3d interactivo"></div>
+  <h2 class="hm-titulo">El 3-toro</h2>
+  <p class="tt-nota el m-fade" data-b="0">Una nave espacial y la Tierra, en un cuarto.</p>
+  <p class="tt-nota el m-fade" data-b="1">Las paredes de enfrente están pegadas: la nave sale por una y entra por la otra.</p>
+  <p class="tt-nota el m-fade" data-b="2">Lo mismo con el techo y el piso.</p>
+  <p class="tt-nota el m-fade" data-b="3">Y con la pared de adelante y la de atrás.</p>
+  <p class="tt-nota el m-fade" data-b="4">Ahora tú pilotas: W avanza, S frena, A y D giran, Q y E suben y bajan la nariz.</p>
+</section>
+
+<section class="slide libre tretoro" data-espacio="klein" data-label="Klein × S¹">
+  <div class="tt-3d interactivo"></div>
+  <h2 class="hm-titulo">Un espacio no orientable</h2>
+  <p class="tt-nota el m-fade" data-b="0">Otra vez la nave y la Tierra en un cuarto, con un ala roja y otra azul.</p>
+  <p class="tt-nota el m-fade" data-b="1">Las paredes de los lados se pegan como antes.</p>
+  <p class="tt-nota el m-fade" data-b="2">El techo y el piso, también.</p>
+  <p class="tt-nota el m-fade" data-b="3">Pero la pared de adelante y la de atrás se pegan al revés: la nave sale reflejada (mira sus alas).</p>
+  <p class="tt-nota el m-fade" data-b="4">Ahora tú pilotas: W avanza, S frena, A y D giran, Q y E suben y bajan la nariz.</p>
+  <p class="tt-nota el m-fade" data-b="5">Las paredes se abren: la mitad de las naves y de las Tierras están reflejadas. Estamos en un espacio no orientable: la botella de Klein × S¹.</p>
+</section>
+
+<section class="slide libre" data-label="William Thurston">
+  <div class="pe-img el m-pop" data-b="0"><img src="{{IMG:thurston}}" alt="William Thurston"><p class="pie">William Thurston en Berkeley. Foto: George M. Bergman (GFDL)</p></div>
+  <div class="pe-texto">
+    <h2 class="el m-fade" data-b="0">William Thurston</h2>
+    <p class="fechas el m-fade" data-b="0">1946 – 2012</p>
+    <p class="th-frase el m-fade" data-b="0">William Thurston clasificó los componentes básicos de las 3-variedades compactas: ocho geometrías.</p>
+    <ul class="th-lista">
+      <li class="el m-fade" data-b="1"><b>E³</b> <span class="dim">euclídea: el espacio plano de siempre (el 3-toro)</span></li>
+      <li class="el m-fade" data-b="2"><b>S³</b> <span class="dim">esférica: curvatura positiva; finita, como la 120-celda</span></li>
+      <li class="el m-fade" data-b="3"><b>H³</b> <span class="dim">hiperbólica: curvatura negativa; la más común</span></li>
+      <li class="el m-fade" data-b="4"><b>S² × ℝ</b> <span class="dim">una esfera por cada altura</span></li>
+      <li class="el m-fade" data-b="5"><b>H² × ℝ</b> <span class="dim">un plano hiperbólico por cada altura</span></li>
+      <li class="el m-fade" data-b="6"><b>Nil</b> <span class="dim">grupo de Heisenberg: las geodésicas son hélices</span></li>
+      <li class="el m-fade" data-b="7"><b>Sol</b> <span class="dim">se estira en una dirección y se encoge en otra</span></li>
+      <li class="el m-fade" data-b="8"><b>SL(2,ℝ)~</b> <span class="dim">el recubrimiento universal de SL(2, ℝ)</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide libre menu-geo" data-label="Las ocho geometrías">
+  <div class="mg-aviso">
+    <p>Para ver las ocho geometrías, abre la presentación desde el servidor:</p>
+    <p><code>npm run presentar</code></p>
+    <p class="dim" style="font-size:22px">y abre una vez <code class="mg-url"></code> para aceptar el certificado.</p>
+  </div>
+  <iframe class="mg-marco interactivo" title="Las ocho geometrías de Thurston" allow="xr-spatial-tracking; fullscreen" hidden></iframe>
+  <a class="mg-abrir interactivo" target="_blank" rel="noopener">Abrir en otra pestaña ↗</a>
+  <span class="st el" data-b="0"></span>
+</section>
+
+<section class="slide libre tretoro gracias" data-espacio="klein" data-modo="gracias" data-label="Gracias">
+  <div class="tt-3d"></div>
+  <p class="gr-texto el m-write" data-b="0">¡Gracias!</p>
+</section>
+
+</div>
+</div>
+
+<script>
+/* ── El menú de las ocho geometrías: thurston.html del servidor de Vite (npm run dev, https, puerto 5173). La dirección se
+   puede cambiar con ?servidor=https://192.168.0.10:5173. Si el servidor responde, se muestra adentro de la lámina. ── */
+(function(){
+  var sl = document.querySelector('.slide.menu-geo'); if (!sl) return;
+  var m = /[?&]servidor=([^&#]+)/.exec(location.search);
+  // si la presentación ya viene del servidor (npm run presentar), el menú es del mismo servidor
+  // ?servidor=… manda; publicada (https, fuera de localhost) las escenas van en espacios/ junto a la presentación;
+  // servida por Vite (npm run presentar), el menú es del mismo servidor; abierta como archivo, el de localhost:5173
+  var url;
+  if (m) url = decodeURIComponent(m[1]).replace(/\/$/, '') + '/thurston.html';
+  else if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname)) url = new URL('espacios/thurston.html', location.href).href;
+  else if (/^https?:/.test(location.protocol)) url = location.origin + '/thurston.html';
+  else url = 'https://localhost:5173/thurston.html';
+  var marco = sl.querySelector('.mg-marco'), aviso = sl.querySelector('.mg-aviso');
+  sl.querySelector('.mg-abrir').href = url;
+  sl.querySelector('.mg-url').textContent = url;
+  function probar(){
+    if (!sl.classList.contains('active')) return;
+    fetch(url, {mode: 'no-cors', cache: 'no-store'}).then(function(){
+      if (marco.hidden) { marco.src = url; marco.hidden = false; aviso.style.display = 'none'; }
+    }).catch(function(){ setTimeout(probar, 3000); });
+  }
+  new MutationObserver(probar).observe(sl, {attributes: true, attributeFilter: ['class']});
+})();
+</script>
+
+<img id="img-tierra" src="{{IMG:tierra}}" alt="" hidden>
+<button class="lado" id="lado-izq" aria-label="Anterior">←</button>
+<button class="lado" id="lado-der" aria-label="Siguiente">→</button>
+
+<div id="bar">
+  <button class="btn" id="prev" title="Anterior (←)">←</button>
+  <button class="btn" id="next" title="Siguiente (→ o espacio)">→</button>
+  <div id="track">
+    <div id="ticks"></div>
+    <div id="fill"></div>
+    <input type="range" id="slider" min="0" max="1" step="1" value="0" aria-label="Línea de tiempo de la presentación">
+  </div>
+  <div id="meta">
+    <span id="label"></span>
+    <span id="count">1 / 1</span>
+  </div>
+  <button class="btn" id="full" title="Pantalla completa (F)">⛶</button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var stage = document.getElementById('stage');
+  var viewport = document.getElementById('viewport');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var slider = document.getElementById('slider');
+  var fill = document.getElementById('fill');
+  var ticks = document.getElementById('ticks');
+  var countEl = document.getElementById('count');
+  var labelEl = document.getElementById('label');
+
+  /* ---------- partir el texto en unidades animables ---------- */
+  function splitUnits(root, perChar){
+    var i = 0;
+    (function walk(node){
+      var kids = Array.prototype.slice.call(node.childNodes);
+      for (var k = 0; k < kids.length; k++){
+        var n = kids[k];
+        if (n.nodeType === 3){
+          var text = n.nodeValue;
+          if (!text) continue;
+          if (!text.replace(/\s/g,'').length) continue;
+          var frag = document.createDocumentFragment();
+          var parts = text.split(/(\s+)/);
+          for (var p = 0; p < parts.length; p++){
+            var part = parts[p];
+            if (part === '') continue;
+            if (/^\s+$/.test(part)){ frag.appendChild(document.createTextNode(part)); continue; }
+            if (perChar){
+              var w = document.createElement('span');
+              w.className = 'w';
+              var chars = Array.from(part);
+              for (var c = 0; c < chars.length; c++){
+                var s = document.createElement('span');
+                s.className = 'u';
+                s.style.setProperty('--i', i++);
+                s.textContent = chars[c];
+                w.appendChild(s);
+              }
+              frag.appendChild(w);
+            } else {
+              var sw = document.createElement('span');
+              sw.className = 'u';
+              sw.style.setProperty('--i', i++);
+              sw.textContent = part;
+              frag.appendChild(sw);
+            }
+          }
+          node.replaceChild(frag, n);
+        } else if (n.nodeType === 1 && !n.classList.contains('u') && n.tagName !== 'BR' && !(n instanceof SVGElement) && n.namespaceURI !== 'http://www.w3.org/1998/Math/MathML'){
+          walk(n);
+        }
+      }
+    })(root);
+    return i;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.el.m-write, .el.m-fade'), function(el){
+    var perChar = el.classList.contains('m-write');
+    var total = splitUnits(el, perChar);
+    if (!total) return;
+    var base = perChar ? 46 : 40;
+    var budget = perChar ? 1500 : 1250;
+    var st = total > 1 ? Math.max(4, Math.min(base, budget / total)) : base;
+    el.style.setProperty('--st', st.toFixed(1) + 'ms');
+  });
+
+  /* ---------- la línea de tiempo de pasos ---------- */
+  var beats = [];
+  slides.forEach(function(sl, si){
+    var map = {};
+    Array.prototype.forEach.call(sl.querySelectorAll('[data-b]'), function(el){
+      var b = parseInt(el.dataset.b, 10);
+      (map[b] = map[b] || []).push(el);
+    });
+    Object.keys(map).map(Number).sort(function(a,b){return a-b;}).forEach(function(k){
+      beats.push({ slide: si, els: map[k] });
+    });
+  });
+
+  slider.max = String(Math.max(1, beats.length - 1));
+
+  (function(){
+    var html = '';
+    for (var i = 1; i < beats.length; i++){
+      if (beats[i].slide !== beats[i-1].slide){
+        html += '<i style="left:' + (i / (beats.length - 1) * 100).toFixed(3) + '%"></i>';
+      }
+    }
+    ticks.innerHTML = html;
+  })();
+
+  /* ---------- estado de cada elemento ---------- */
+  var timers = new WeakMap();
+  function clearTimer(el){
+    var t = timers.get(el);
+    if (t){ clearTimeout(t); timers.delete(el); }
+  }
+  function setEl(el, on, animate){
+    var isOn = el.classList.contains('on');
+    if (on){
+      if (isOn) return;
+      clearTimer(el);
+      el.classList.remove('leaving');
+      el.classList.toggle('instant', !animate);
+      el.classList.add('on');
+      return;
+    }
+    if (!isOn){
+      if (!animate) el.classList.remove('leaving');
+      return;
+    }
+    clearTimer(el);
+    el.classList.remove('on', 'instant');
+    if (animate){
+      el.classList.add('leaving');
+      timers.set(el, setTimeout(function(){ el.classList.remove('leaving'); timers.delete(el); }, 340));
+    } else {
+      el.classList.remove('leaving');
+    }
+  }
+
+  var idx = 0, started = false;
+
+  function setIndex(n, animate){
+    if (n < 0) n = 0;
+    if (n > beats.length - 1) n = beats.length - 1;
+    var prev = idx;
+    idx = n;
+    var si = beats[n].slide;
+    var slideChanged = beats[prev].slide !== si || !started;
+    var anim = animate !== false && Math.abs(n - prev) <= 2 && started;
+    started = true;
+
+    slides.forEach(function(sl, i){ sl.classList.toggle('active', i === si); });
+
+    var deferred = [];
+    beats.forEach(function(bt, i){
+      var on = bt.slide === si && i <= n;
+      var a = anim && bt.slide === si && (i === n || (i === prev && !slideChanged));
+      if (a && i === n && on && slideChanged){
+        /* lo marcado .sigue continúa de la lámina anterior: aparece ya, sin esperar */
+        var desdeAnterior = beats[prev].slide === si - 1;
+        bt.els.forEach(function(el){ setEl(el, desdeAnterior && el.classList.contains('sigue'), false); });
+        deferred.push(bt);
+        return;
+      }
+      bt.els.forEach(function(el){ setEl(el, on, a); });
+    });
+    if (deferred.length){
+      setTimeout(function(){
+        if (idx !== n) return;
+        deferred.forEach(function(bt){ bt.els.forEach(function(el){ setEl(el, true, true); }); });
+      }, 170);
+    }
+
+    slider.value = String(n);
+    var pct = beats.length > 1 ? n / (beats.length - 1) * 100 : 0;
+    fill.style.width = pct + '%';
+    countEl.textContent = (n + 1) + ' / ' + beats.length;
+    labelEl.textContent = slides[si].dataset.label || '';
+    try { history.replaceState(null, '', '#' + n); } catch (err) {}
+  }
+
+  /* ---------- controles ---------- */
+  slider.addEventListener('input', function(){ setIndex(parseInt(slider.value, 10), true); });
+  document.getElementById('prev').addEventListener('click', function(){ setIndex(idx - 1, true); });
+  document.getElementById('next').addEventListener('click', function(){ setIndex(idx + 1, true); });
+  document.getElementById('full').addEventListener('click', toggleFull);
+  document.getElementById('lado-izq').addEventListener('click', function(e){ e.stopPropagation(); setIndex(idx - 1, true); });
+  document.getElementById('lado-der').addEventListener('click', function(e){ e.stopPropagation(); setIndex(idx + 1, true); });
+  /* deslizar el dedo a los lados también cambia de paso (no sobre lo interactivo) */
+  var toque = null;
+  viewport.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1) { toque = null; return; }
+    var t = e.touches[0], el = e.target;
+    if (el.closest && el.closest('a, input, button, select, textarea, .interactivo, .pizarra')) { toque = null; return; }
+    toque = [t.clientX, t.clientY];
+  }, {passive: true});
+  viewport.addEventListener('touchend', function(e){
+    if (!toque) return;
+    var t = e.changedTouches[0], dx = t.clientX - toque[0], dy = t.clientY - toque[1];
+    toque = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)){ e.preventDefault(); setIndex(idx + (dx < 0 ? 1 : -1), true); }
+  });
+
+  function toggleFull(){
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  }
+
+  var barTimer = null;
+  document.addEventListener('fullscreenchange', function(){
+    document.body.classList.toggle('fs', !!document.fullscreenElement);
+    document.body.classList.remove('bar-show');
+    fit();
+  });
+  document.addEventListener('mousemove', function(e){
+    if (!document.body.classList.contains('fs')) return;
+    var cerca = e.clientY > window.innerHeight - 30;   /* la barra aparece solo con el mouse muy abajo */
+    document.body.classList.toggle('bar-show', cerca);
+    if (cerca){
+      clearTimeout(barTimer);
+      barTimer = setTimeout(function(){ document.body.classList.remove('bar-show'); }, 2600);
+    }
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.target === slider && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+    switch (e.key){
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': case 'Enter':
+        e.preventDefault(); setIndex(idx + 1, true); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+        e.preventDefault(); setIndex(idx - 1, true); break;
+      case 'Home': e.preventDefault(); setIndex(0, false); break;
+      case 'End': e.preventDefault(); setIndex(beats.length - 1, false); break;
+      case 'f': case 'F': e.preventDefault(); toggleFull(); break;
+    }
+  });
+
+  viewport.addEventListener('click', function(e){
+    if (e.defaultPrevented) return;
+    var ruta = e.composedPath ? e.composedPath() : [e.target];
+    if (ruta.some(function(n){ return n.matches && n.matches('a, input, button, select, textarea, .interactivo, [contenteditable]'); })) return;
+    if (e.clientX > window.innerWidth * 0.5) setIndex(idx + 1, true);
+    else setIndex(idx - 1, true);
+  });
+
+  /* ---------- ajustar el escenario a la ventana ---------- */
+  function fit(){
+    var s = Math.min(viewport.clientWidth / 1600, viewport.clientHeight / 900);
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function fromHash(){
+    var h = parseInt((location.hash || '').replace('#', ''), 10);
+    return isNaN(h) ? 0 : h;
+  }
+  window.addEventListener('hashchange', function(){
+    var h = fromHash();
+    if (h !== idx) setIndex(h, false);
+  });
+
+  setIndex(fromHash(), false);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+
+<script>
+/* la imagen ya cargada (decode() puede fallar con imágenes que no se están mostrando; no dependemos de él) */
+function cargada(img){
+  return new Promise(function(listo){
+    if (img.complete && img.naturalWidth) listo();
+    else img.addEventListener('load', function(){ listo(); }, {once: true});
+  });
+}
+</script>
+
+<script>
+/* ── Postulados: en el último paso el quinto se pone rojo ── */
+(function(){
+  var marca = document.querySelector('.post5-rojo'), p5 = document.querySelector('.post5');
+  if (!marca || !p5) return;
+  function poner(){ p5.classList.toggle('rojo', marca.classList.contains('on')); }
+  new MutationObserver(poner).observe(marca, {attributes: true, attributeFilter: ['class']});
+  poner();
+})();
+</script>
+
+<script>
+/* ── Fórmulas por piezas (.ecu-pasos): cada .alt se ve en los pasos de su data-pasos; cada .slot anima su ancho hasta el de la pieza
+   visible (0 si no hay), así solo aparece o se va lo que cambia y el resto se desliza ── */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.ecu-pasos'), function(ec){
+    var sl = ec.closest('.slide'), pasos = Array.prototype.slice.call(sl.querySelectorAll('[data-b]'));
+    var alts = Array.prototype.slice.call(ec.querySelectorAll('.alt[data-pasos]')), slots = Array.prototype.slice.call(ec.querySelectorAll('.slot'));
+    function actualizar(){
+      var b = -1;
+      pasos.forEach(function(el){ if (el.classList.contains('on')) b = Math.max(b, +el.dataset.b); });
+      alts.forEach(function(a){ a.classList.toggle('vis', a.dataset.pasos.split(' ').indexOf(String(b)) >= 0); });
+      /* de adentro hacia afuera: el ancho de una pieza se corrige con el ancho final (no el animado) de los slots que contiene */
+      slots.slice().reverse().forEach(function(s){
+        var w = 0;
+        Array.prototype.forEach.call(s.children, function(a){
+          if (!a.classList.contains('vis')) return;
+          var aw = a.offsetWidth;
+          Array.prototype.forEach.call(a.querySelectorAll('.slot'), function(d){ if (d._w !== undefined) aw += d._w - d.offsetWidth; });
+          w = Math.max(w, aw);
+        });
+        s._w = w; s.style.width = w + 'px';
+      });
+    }
+    var mo = new MutationObserver(actualizar);
+    pasos.forEach(function(el){ mo.observe(el, {attributes: true, attributeFilter: ['class']}); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(actualizar);
+    actualizar();
+  });
+})();
+
+/* ── Fórmulas que cambian por pasos (.ciclo): se ve la .var con el mayor data-v que no pase del paso actual ── */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.ciclo'), function(ciclo){
+    var sl = ciclo.closest('.slide');
+    var pasos = Array.prototype.slice.call(sl.querySelectorAll('[data-b]'));
+    var vars = Array.prototype.slice.call(ciclo.querySelectorAll('.var[data-v]'));
+    function actualizar(){
+      var b = -1;
+      pasos.forEach(function(el){ if (el.classList.contains('on')) b = Math.max(b, +el.dataset.b); });
+      var ver = null;
+      vars.forEach(function(v){ if (+v.dataset.v <= b) ver = v; });
+      vars.forEach(function(v){
+        var antes = v.classList.contains('vis');
+        v.classList.toggle('vis', v === ver);
+        /* la que se va sale hacia arriba si se avanza, hacia abajo si se retrocede */
+        if (antes && v !== ver) v.classList.toggle('fue', !ver || +ver.dataset.v > +v.dataset.v);
+        if (v === ver) v.classList.remove('fue');
+      });
+    }
+    var mo = new MutationObserver(actualizar);
+    pasos.forEach(function(el){ mo.observe(el, {attributes: true, attributeFilter: ['class']}); });
+    actualizar();
+  });
+})();
+</script>
+
+<script>
+window.ENCAJES = {{JSON:encajes}};
+</script>
+<script>
+{{JS:todo}}
+</script>
+
+<script>
+/* ── La pantalla de carga: las imágenes de las láminas y las fuentes ── */
+(function(){
+  var capa = document.getElementById('carga'), barra = capa.querySelector('#carga-barra i'), texto = document.getElementById('carga-texto');
+  var imgs = Array.prototype.slice.call(document.querySelectorAll('#stage img'));
+  var marcos = Array.prototype.slice.call(document.querySelectorAll('iframe.incrustado'));
+  /* si la página llegó por el cargador de la web, la descarga ya llenó la primera parte de la barra */
+  var base = window.CARGA_BASE || 0;
+  var hechas = 0, fuentes = false, listo = false, total = imgs.length + 3 * marcos.length;
+  function pintar(){
+    var p = total ? Math.min(1, hechas / total) : 1;
+    p = base + (1 - base) * p;
+    barra.style.width = (100 * p).toFixed(1) + '%';
+    texto.textContent = 'Cargando… ' + Math.floor(100 * p) + ' %';
+    if (hechas >= total && fuentes) terminar();
+  }
+  function terminar(){
+    if (listo) return;
+    listo = true;
+    barra.style.width = '100%';
+    texto.textContent = 'Listo';
+    setTimeout(function(){ capa.classList.add('lista'); }, 250);
+    setTimeout(function(){ capa.hidden = true; }, 900);
+  }
+  imgs.forEach(function(img){
+    var p = img.decode ? img.decode() : Promise.resolve();
+    p.catch(function(){}).then(function(){ hechas++; pintar(); });
+  });
+  /* cada página incrustada pesa como tres imágenes; si tarda más de 20 s, se sigue sin ella */
+  marcos.forEach(function(fr){
+    var ya = false;
+    function una(){ if (ya) return; ya = true; hechas += 3; pintar(); }
+    if (fr.dataset.cargado) una(); else { fr.addEventListener('cargado', una); setTimeout(una, 20000); }
+  });
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ fuentes = true; pintar(); });
+  capa.addEventListener('click', terminar);
+  setTimeout(terminar, 30000);
+  pintar();
+})();
+</script>
+
+<style>
+{{FUENTES}}
+</style>
+</body>
+</html>

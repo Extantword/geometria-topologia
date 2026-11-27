@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Las ocho geometrías de Thurston</title>
+  <!-- las fuentes de las presentaciones (Latin Modern, incrustadas) -->
+  <link rel="stylesheet" href="/fuentes.css" />
+  <style>
+    /* el mismo estilo de las presentaciones: fondo blanco, Latin Modern, azul de acento */
+    body { margin: 0; background: #fff; color: #1b1b1b; font: 20px/1.45 'LM Roman', 'Latin Modern Roman', Georgia, serif;
+           padding: 56px max(24px, 7vw); -webkit-font-smoothing: antialiased; }
+    h1 { margin: 0 0 8px; font-size: 3rem; font-weight: bold; letter-spacing: -.01em; }
+    .sub { margin: 0 0 34px; color: #7a7a7a; font-size: 1.15rem; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    a.card, div.card { display: grid; align-content: start; gap: 8px; padding: 22px 22px 24px; border-radius: 12px; text-decoration: none;
+             color: inherit; background: #fff; border: 1.5px solid #dcdcdc; box-shadow: 0 2px 10px rgba(0,0,0,.05);
+             transition: border-color .18s, box-shadow .18s, transform .18s; }
+    a.card:hover, a.card:focus-visible { border-color: #2f6fd0; box-shadow: 0 6px 22px rgba(47,111,208,.18); transform: translateY(-2px); outline: none; }
+    .name { font-size: 2rem; font-weight: bold; color: #2f6fd0; }
+    .what { color: #555; font-size: 1rem; }
+    div.card { opacity: .45; }
+    .soon { font-size: .85rem; color: #c27a12; }
+  </style>
+</head>
+<body>
+  <h1>Las ocho geometrías de Thurston</h1>
+  <p class="sub">Elige un espacio.</p>
+  <div class="grid" id="grid"></div>
+  <script>
+    const G = [
+      ['E³', 'Euclídea: 3-toro, Klein × S¹ y espacio de media vuelta, con habitaciones y la Tierra.', 'index.html'],
+      ['S³', 'Esférica: la 120-celda, 120 dodecaedros. Todo se ve dos veces.', 's3.html'],
+      ['H³', 'Hiperbólica: el panal {4,3,5}, cinco cubos alrededor de cada arista.', 'hyperbolic.html'],
+      ['H² × ℝ', 'Producto: un piso hiperbólico repetido en altura.', 'h2r.html'],
+      ['S² × ℝ', 'Producto: esferas concéntricas que se repiten en altura.', 's2r.html'],
+      ['Nil', 'Grupo de Heisenberg: las geodésicas son hélices.', 'nil.html'],
+      ['Sol', 'La más extraña: se estira en una dirección y se contrae en otra.', 'sol.html'],
+      ['SL(2,ℝ)~', 'Recubrimiento universal de SL(2,ℝ).', 'sl2.html'],
+    ];
+    const READY = new Set(['index.html', 's3.html', 'hyperbolic.html', 'h2r.html', 's2r.html', 'nil.html', 'sol.html', 'sl2.html']);
+    const grid = document.getElementById('grid');
+    for (const [name, what, href] of G) {
+      const ok = READY.has(href);
+      const el = document.createElement(ok ? 'a' : 'div');
+      el.className = 'card';
+      if (ok) el.href = href;
+      el.innerHTML = `<span class="name"></span><span class="what"></span>${ok ? '' : '<span class="soon">en construcción</span>'}`;
+      el.querySelector('.name').textContent = name;
+      el.querySelector('.what').textContent = what;
+      grid.appendChild(el);
+    }
+  </script>
+</body>
+</html>

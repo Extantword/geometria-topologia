@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sol</title>
+  <link rel="stylesheet" href="/src/thurston/hud.css" />
+</head>
+<body>
+  <div id="hud">
+    <div><b>Sol</b> — métrica e<sup>2z</sup>dx² + e<sup>−2z</sup>dy² + dz²: al subir, una dirección se estira y la otra se encoge.</div>
+    <div class="dim">Retículo construido con la matriz [[2,1],[1,1]]: esferas en los nodos, barras en cada piso y pilares verticales. Cada píxel sigue su rayo de luz integrando la ecuación de las geodésicas.</div>
+    <div class="dim">PC: clic para mirar · WASD + Espacio/Shift · VR: stick izq. moverse · stick der. girar / subir-bajar · Disparar: mantén clic o gatillo para ver la geodésica, suelta para lanzar · T / agarre: estelas permanentes</div>
+    <div id="persist" style="color:#ffd479"></div>
+    <div><a href="thurston.html">← Las ocho geometrías</a></div>
+  </div>
+  <script type="module" src="/src/thurston/sol.js"></script>
+</body>
+</html>
